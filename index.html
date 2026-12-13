@@ -1,0 +1,2297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#1B5E20">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ink KI">
+<meta name="application-name" content="Ink KI">
+<meta name="description" content="PET & POLY Ink batch calculator with master settings">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<title>Ink KI Calculator</title>
+<script>
+if('serviceWorker' in navigator){window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
+
+// Install prompt
+let deferredPrompt;
+window.addEventListener('beforeinstallprompt', e => {
+  e.preventDefault();
+  deferredPrompt = e;
+  setTimeout(() => {
+    const bar = document.getElementById('installBar');
+    if(bar) bar.style.display = 'flex';
+  }, 2000);
+});
+window.addEventListener('appinstalled', () => {
+  const bar = document.getElementById('installBar');
+  if(bar) bar.style.display = 'none';
+});
+</script>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#f0f4f0;color:#1a1a1a;font-size:16px}
+  body{padding-bottom:env(safe-area-inset-bottom)}
+
+  /* ── Top bar ── */
+  .topbar{position:sticky;top:0;z-index:100;background:var(--ac,#1B5E20);padding:14px 16px 12px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+  .topbar-title{font-size:18px;font-weight:600;color:#fff;display:flex;align-items:center;gap:8px}
+  .topbar-title svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .topbar-btn{width:40px;height:40px;border-radius:50%;border:none;background:rgba(255,255,255,.15);cursor:pointer;display:flex;align-items:center;justify-content:center;color:#fff}
+  .topbar-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .topbar-btn:active{background:rgba(255,255,255,.3)}
+
+  /* ── Page ── */
+  .page{padding:0 0 90px;min-height:calc(100vh - 56px)}
+
+  /* ── Master card ── */
+  .master-card{margin:14px 12px 0;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .mc-head{background:var(--acbg,#E8F5E9);padding:14px 16px;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none;-webkit-user-select:none}
+  .mc-head:active{background:var(--acbg2,#C8E6C9)}
+  .mc-head-left .ttl{font-size:14px;font-weight:600;color:var(--ac,#1B5E20);display:flex;align-items:center;gap:6px}
+  .mc-head-left .ttl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .mc-head-left .sub{font-size:12px;color:var(--ac2,#388E3C);margin-top:2px}
+  .mc-chev{width:32px;height:32px;display:flex;align-items:center;justify-content:center;color:var(--ac,#1B5E20);transition:transform .25s;flex-shrink:0}
+  .mc-chev svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .mc-chev.open{transform:rotate(180deg)}
+  .mc-body{display:none}
+  .mc-body.open{display:block}
+
+  .mc-section{padding:14px 16px;border-bottom:.5px solid rgba(0,0,0,.06)}
+  .mc-section:last-of-type{border-bottom:none}
+  .mc-section+.mc-section{border-top:3px solid var(--ac,#1B5E20)}
+  .mc-sec-hd{font-size:11px;font-weight:700;color:var(--ac3,#2E7D32);text-transform:uppercase;letter-spacing:.07em;margin-bottom:10px;display:flex;align-items:center;gap:5px}
+  .mc-sec-hd svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+  .mc-col-hd{display:flex;align-items:center;width:100%;padding:0 16px 6px;border-bottom:.5px solid rgba(0,0,0,.06);margin-bottom:0}
+  .mc-row{display:flex;align-items:center;width:100%;margin-bottom:0;padding:10px 16px;border-bottom:1px solid rgba(0,0,0,.1)}
+  .mc-row:last-of-type{border-bottom:none}
+  .mc-row:last-of-type{margin-bottom:0}
+  .mc-name{flex:1;font-size:13px;color:#1a1a1a;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .mc-grade{font-size:11px;color:#bbb;width:36px;text-align:right;flex-shrink:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pf{width:74px;font-size:14px;padding:7px 8px;border-radius:10px;border:1.5px solid #ddd;background:#fafafa;color:#1a1a1a;text-align:right;flex-shrink:0;-webkit-appearance:none;appearance:none}
+  .pf:focus{outline:none;border-color:var(--ac,#1B5E20);background:#fff;box-shadow:0 0 0 3px rgba(27,94,32,.1)}
+  .pf.ch{border-color:#F9A825;background:#FFFDE7;color:#E65100}
+  .pu{font-size:12px;color:#bbb;flex-shrink:0;width:12px}
+  .mc-tot{display:flex;justify-content:flex-end;align-items:center;gap:6px;padding-top:9px;margin-top:8px;border-top:.5px solid rgba(0,0,0,.08)}
+  .mc-tot-lbl{font-size:12px;color:#999}
+  .tok{font-size:13px;font-weight:600;color:var(--ac,#1B5E20)}
+  .tbad{font-size:13px;font-weight:600;color:#C62828}
+
+  .mc-btns{display:flex;gap:10px;padding:14px 16px;background:#F9FBF9;border-top:.5px solid rgba(0,0,0,.06)}
+  .btn-apply{flex:1;height:50px;border-radius:14px;border:none;background:var(--ac,#1B5E20);color:#fff;font-size:15px;font-weight:600;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px}
+  .btn-apply svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round}
+  .btn-apply:active{background:var(--acdk,#145218);transform:scale(.98)}
+  .btn-reset{height:50px;padding:0 18px;border-radius:14px;border:none;background:var(--ac,#1B5E20);color:#fff;font-size:14px;cursor:pointer;display:flex;align-items:center;gap:6px}
+  .btn-reset svg{width:17px;height:17px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .btn-reset:active{background:var(--acdk,#145218);transform:scale(.98)}
+
+  /* ── Sheet card ── */
+  .sheet-card{margin:12px 12px 0;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .stabs{display:flex;overflow-x:auto;border-bottom:.5px solid rgba(0,0,0,.08);-webkit-overflow-scrolling:touch}
+  .stabs::-webkit-scrollbar{display:none}
+  .stab{flex-shrink:0;padding:14px 18px;font-size:13px;font-weight:600;border:none;background:transparent;cursor:pointer;color:#999;border-bottom:3px solid transparent;transition:color .15s,border-color .15s;white-space:nowrap}
+  .stab.on{color:var(--ac,#1B5E20);border-bottom-color:var(--ac,#1B5E20)}
+  .stab:active{background:rgba(0,0,0,.04)}
+
+  .sheet-body{padding:14px}
+
+  .batch-row{display:flex;align-items:center;gap:10px;margin-bottom:14px;background:var(--acbg,#F1F8E9);border-radius:14px;padding:13px 15px}
+  .batch-lbl{font-size:13px;color:var(--ac3,#2E7D32);flex:1;display:flex;align-items:center;gap:6px;font-weight:600}
+  .batch-lbl svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .batch-inp{width:88px;font-size:17px;font-weight:700;padding:8px 10px;border-radius:10px;border:1.5px solid var(--acbd,#A5D6A7);background:#fff;color:var(--ac,#1B5E20);text-align:right;-webkit-appearance:none;appearance:none}
+  .batch-inp:focus{outline:none;border-color:var(--ac,#1B5E20);box-shadow:0 0 0 3px rgba(27,94,32,.1)}
+  .batch-unit{font-size:13px;color:var(--ac2,#388E3C);font-weight:600;white-space:nowrap}
+
+  /* ── KPI grid ── */
+  .kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px}
+  .kpi{background:#f8faf8;border-radius:12px;padding:13px}
+  .kpi-lbl{font-size:11px;color:#888;margin-bottom:3px;display:flex;align-items:center;gap:4px;font-weight:500}
+  .kpi-lbl svg{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .kpi-val{font-size:17px;font-weight:700;color:#1a1a1a;font-variant-numeric:tabular-nums}
+  .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;display:inline-block}
+
+  /* ── Composition bar ── */
+  .cbar{height:10px;border-radius:5px;background:var(--acbg,#E8F5E9);display:flex;overflow:hidden;margin-bottom:7px}
+  .cseg{height:100%;transition:width .35s ease}
+  .cleg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .cli{font-size:11px;color:#555;display:flex;align-items:center;gap:3px;font-weight:500}
+
+  /* ── Material table ── */
+  .mat-list{border-radius:14px;overflow:hidden;border:.5px solid rgba(0,0,0,.08)}
+  .mat-table{width:100%;border-collapse:collapse;table-layout:fixed}
+  .th-mat{text-align:left;padding:9px 10px;font-size:11px;font-weight:700;color:var(--ac,#33691E);text-transform:uppercase;letter-spacing:.04em;background:var(--acbg,#F1F8E9);width:34%}
+  .th-grade{text-align:center;padding:9px 10px;font-size:11px;font-weight:700;color:var(--ac,#33691E);text-transform:uppercase;letter-spacing:.04em;background:var(--acbg,#F1F8E9);width:22%}
+  .th-pct{text-align:center;padding:9px 10px;font-size:11px;font-weight:700;color:var(--ac,#33691E);text-transform:uppercase;letter-spacing:.04em;background:var(--acbg,#F1F8E9);width:22%}
+  .th-kg{text-align:right;padding:9px 10px;font-size:11px;font-weight:700;color:var(--ac,#33691E);text-transform:uppercase;letter-spacing:.04em;background:var(--acbg,#F1F8E9);width:22%}
+  .td-mat{padding:11px 10px;font-size:13px;font-weight:600;color:#1a1a1a;border-top:1px solid rgba(0,0,0,.15);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;width:34%}
+  .td-grade{padding:11px 10px;font-size:12px;color:#999;text-align:center;border-top:1px solid rgba(0,0,0,.15);width:22%}
+  .td-pct{padding:11px 10px;font-size:12px;color:#555;text-align:center;border-top:1px solid rgba(0,0,0,.15);font-variant-numeric:tabular-nums;width:22%}
+  .td-kg{padding:11px 10px;font-size:16px;font-weight:700;color:var(--ac,#1B5E20);text-align:right;border-top:1px solid rgba(0,0,0,.15);font-variant-numeric:tabular-nums;width:22%}
+  tbody tr:active td{background:#f9fbe7}
+  .tr-tot td{background:var(--acbg,#F1F8E9);border-top:1.5px solid var(--ac,#1B5E20)}
+  .stage-blue{--ac:#0D47A1;--ac2:#1976D2}
+  .stage-blue .batch-row,.stage-blue .th-mat,.stage-blue .th-grade,.stage-blue .th-pct,.stage-blue .th-kg,.stage-blue .tr-tot td{background:#E3F2FD}
+  .stage-blue .batch-lbl{color:#1565C0}
+  .stage-blue .th-mat,.stage-blue .th-grade,.stage-blue .th-pct,.stage-blue .th-kg{color:#0D47A1}
+  .stage-blue .batch-inp{border-color:#90CAF9;color:#0D47A1}
+  .stage-blue .batch-inp:focus{border-color:#0D47A1;box-shadow:0 0 0 3px rgba(13,71,161,.12)}
+  .stage-blue .batch-unit{color:#1976D2}
+  .stage-blue .td-kg{color:#0D47A1}
+  .stage-blue .tr-tot td{border-top-color:#0D47A1}
+  .warn-bar{font-size:12px;color:#B71C1C;background:#FFEBEE;padding:10px 13px;display:flex;align-items:center;gap:6px;font-weight:500}
+  .warn-bar svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;flex-shrink:0}
+
+  .mc-head-static{background:var(--acbg,#E8F5E9);padding:14px 16px;border-bottom:.5px solid rgba(0,0,0,.06)}
+  .mc-head-static .ttl{font-size:14px;font-weight:600;color:var(--ac,#1B5E20);display:flex;align-items:center;gap:6px}
+  .mc-head-static .ttl svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+  .mc-head-static .sub{font-size:12px;color:var(--ac2,#388E3C);margin-top:2px}
+  /* ── Bottom nav ── */
+  .bottomnav{position:fixed;bottom:0;left:0;right:0;width:100%;background:#fff;border-top:.5px solid rgba(0,0,0,.1);z-index:100;padding:6px 0 max(10px,env(safe-area-inset-bottom));display:grid !important;grid-template-columns:repeat(5,1fr);box-sizing:border-box}
+  .bni{border:none;background:transparent;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:4px 0;width:100%}
+  .bni-dot{width:22px;height:4px;border-radius:2px;background:transparent;transition:background .15s;margin-bottom:1px}
+  .bni.on .bni-dot{background:var(--ac,#1B5E20)}
+  .bni svg{width:22px;height:22px;fill:none;stroke:#aaa;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:stroke .15s}
+  .bni.on svg{stroke:var(--ac,#1B5E20)}
+  .bni-lbl{font-size:10px;color:#aaa;transition:color .15s;font-weight:500;white-space:nowrap}
+  .bni.on .bni-lbl{color:var(--ac,#1B5E20)}
+  .bni:active{opacity:.7}
+  .poly-theme,.bottomnav.poly,.topbar.poly{--ac:#4527A0;--ac2:#7E57C2;--ac3:#5E35B1;--acbg:#EDE7F6;--acbd:#B39DDB;--acbg2:#D1C4E9;--acdk:#311B92}
+  .topup-theme{margin:14px 0 4px;padding:12px;background:#FFF8E1;border:2px solid #FFB74D;border-radius:16px}
+  .topup-theme .mat-list{border:1px solid #FFCC80;background:#fff}
+  .topup-theme .mat-table th{background:#FFE0B2 !important;color:#E65100 !important}
+  .topup-theme .mat-table .tr-tot td{background:#FFF3E0 !important;border-top:1.5px solid #E65100 !important;color:#E65100 !important}
+  .topup-theme .mat-table .td-kg{color:#BF360C !important}
+  .topup-theme .mat-table .td-mat{color:#333}
+  .topup-theme .mat-table .tr-tot td.td-mat{color:#E65100 !important}
+  .batch-row.loss-row{background:#FFE0B2 !important}
+  .batch-row.loss-row .batch-lbl{color:#E65100 !important}
+  .batch-row.loss-row .batch-inp{border-color:#FFB74D !important;color:#BF360C !important}
+  .batch-row.loss-row .batch-inp:focus{border-color:#E65100 !important;box-shadow:0 0 0 3px rgba(230,81,0,.15) !important}
+  .batch-row.loss-row .batch-unit{color:#E65100 !important}
+</style>
+</head>
+<body>
+
+<div id="installBar" style="display:none;position:fixed;top:0;left:0;right:0;z-index:9998;background:#1B5E20;color:#fff;padding:10px 16px;align-items:center;gap:10px;box-shadow:0 2px 8px rgba(0,0,0,.3)">
+  <svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;flex-shrink:0"><path d="M12 2C12 2 5 10 5 15a7 7 0 0014 0C19 10 12 2 12 2z"/></svg>
+  <span style="flex:1;font-size:13px;font-weight:500">Install Ink KI as app</span>
+  <button onclick="installApp()" style="padding:6px 14px;border-radius:8px;border:none;background:#fff;color:#1B5E20;font-size:13px;font-weight:700;cursor:pointer">Install</button>
+  <button onclick="document.getElementById('installBar').style.display='none'" style="width:28px;height:28px;border-radius:50%;border:none;background:rgba(255,255,255,.2);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center">×</button>
+</div>
+
+<div class="topbar">
+  <div class="topbar-title">
+    <svg viewBox="0 0 24 24"><path d="M12 2C12 2 5 10 5 15a7 7 0 0014 0C19 10 12 2 12 2z"/></svg>
+    Ink KI Calculator
+  </div>
+  <button class="topbar-btn" onclick="resetAll()" aria-label="Reset all">
+    <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 109-9H3m0 0l4-4m-4 4l4 4"/></svg>
+  </button>
+</div>
+
+<!-- Home page -->
+<div class="page" id="pgHome">
+  <div class="sheet-card">
+    <div class="stabs" id="stabs">
+      <button class="stab on" data-k="vinyl">Vinyl med.</button>
+      <button class="stab" data-k="eva">EVA med.</button>
+      <button class="stab" data-k="cy1">Cyan</button>
+      <button class="stab" data-k="mg1">Magenta</button>
+      <button class="stab" data-k="ye1">Yellow</button>
+      <button class="stab" data-k="white">White</button>
+      <button class="stab" data-k="middem">Middem ink</button>
+    </div>
+    <div class="sheet-body" id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- Settings page -->
+<div class="page" id="pgSettings" style="display:none">
+
+  <!-- Install / app status -->
+  <div class="master-card" style="margin-bottom:12px;padding:14px 16px">
+    <div style="font-size:15px;font-weight:700;color:#1B5E20;margin-bottom:8px">App install status</div>
+    <div id="installDiag" style="font-size:13px;line-height:1.7;color:#333">checking…</div>
+    <button onclick="installApp();runInstallDiag()" style="margin-top:10px;width:100%;padding:12px;border-radius:10px;border:none;background:#1B5E20;color:#fff;font-size:15px;font-weight:700;cursor:pointer">Install app</button>
+    <div style="font-size:11px;color:#777;margin-top:8px">Build: v2 (separate manifest + sw.js)</div>
+  </div>
+
+  <!-- PET INK master -->
+  <div class="master-card" style="margin-bottom:12px">
+    <div class="mc-head" onclick="toggleSection('petMaster','petChev')">
+      <div class="mc-head-left">
+        <div class="ttl">
+          <svg viewBox="0 0 24 24"><path d="M12 2C12 2 5 10 5 15a7 7 0 0014 0C19 10 12 2 12 2z"/></svg>
+          PET INK master
+        </div>
+        <div class="sub">Edit % for all PET sheets</div>
+      </div>
+      <div class="mc-chev" id="petChev">
+        <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+    </div>
+    <div class="mc-body" id="petMaster">
+      <div id="mcSections"></div>
+    </div>
+  </div>
+
+  <!-- POLY INK master -->
+  <div class="master-card poly-theme" style="margin-top:12px">
+    <div class="mc-head" onclick="toggleSection('polyMaster','polyChev')">
+      <div class="mc-head-left">
+        <div class="ttl">
+          <svg viewBox="0 0 24 24"><path d="M9 3v11a3 3 0 006 0V3M6 3h12"/></svg>
+          POLY INK master
+        </div>
+        <div class="sub">Edit % for all POLY sheets</div>
+      </div>
+      <div class="mc-chev" id="polyChev">
+        <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+    </div>
+    <div class="mc-body" id="polyMaster">
+      <div id="polyMcSections"></div>
+    </div>
+  </div>
+
+  <!-- GitHub Sync -->
+  <div class="master-card" style="margin-top:12px">
+    <div class="mc-head" onclick="toggleSection('ghSync','ghChev')">
+      <div class="mc-head-left">
+        <div class="ttl">
+          <svg viewBox="0 0 24 24"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 00-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0020 4.77 5.07 5.07 0 0019.91 1S18.73.65 16 2.48a13.38 13.38 0 00-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 005 4.77a5.44 5.44 0 00-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 009 18.13V22"/></svg>
+          GitHub auto sync
+        </div>
+        <div class="sub">Material data automatically save to GitHub</div>
+      </div>
+      <div class="mc-chev" id="ghChev">
+        <svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>
+      </div>
+    </div>
+    <div class="mc-body" id="ghSync">
+      <div style="padding:14px 16px;display:flex;flex-direction:column;gap:12px">
+        <div>
+          <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">GitHub Token (Personal Access Token)</div>
+          <input id="ghToken" type="password" placeholder="ghp_xxxxxxxxxxxx" autocomplete="off" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:13px;background:#fafafa">
+          <div style="font-size:11px;color:#888;margin-top:4px">Settings → Developer settings → Personal access tokens → repo scope</div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>
+            <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">GitHub Username</div>
+            <input id="ghUser" type="text" placeholder="your-username" autocomplete="off" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:13px;background:#fafafa">
+          </div>
+          <div>
+            <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">Repository</div>
+            <input id="ghRepo" type="text" placeholder="ink-ki-calculator" autocomplete="off" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:13px;background:#fafafa">
+          </div>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button onclick="saveGhConfig()" style="flex:1;height:44px;border-radius:12px;border:none;background:#1B5E20;color:#fff;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round"><path d="M20 6L9 17l-5-5"/></svg>
+            Save config
+          </button>
+          <button onclick="syncToGitHub()" style="flex:1;height:44px;border-radius:12px;border:1.5px solid #A5D6A7;background:#E8F5E9;color:#1B5E20;font-size:14px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round"><path d="M23 4v6h-6"/><path d="M1 20v-6h6"/><path d="M3.51 9a9 9 0 0114.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0020.49 15"/></svg>
+            Sync now
+          </button>
+        </div>
+        <div id="ghStatus" style="font-size:12px;color:#888;text-align:center;min-height:16px"></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- POLY INK page -->
+<div class="page poly-theme" id="pgPoly" style="display:none">
+  <div class="sheet-card">
+    <div class="stabs" id="polytabs">
+      <button class="stab on" data-k="ketonic">Ketonic resin</button>
+      <button class="stab" data-k="white_poly">White poly ink</button>
+      <button class="stab" data-k="cmy_poly">C,M,Y poly ink</button>
+    </div>
+    <div class="sheet-body" id="polySheetBody"></div>
+  </div>
+</div>
+<!-- Material List page -->
+<div class="page" id="pgMaterials" style="display:none">
+  <div class="master-card">
+    <div style="padding:16px;display:flex;align-items:center;justify-content:space-between;border-bottom:.5px solid rgba(0,0,0,.1)">
+      <span style="font-size:18px;font-weight:500;color:#1a1a1a">Material master</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button id="matSaveBtn" onclick="savePrices()" style="height:36px;padding:0 14px;border-radius:8px;border:none;background:#1B5E20;color:#fff;font-size:13px;font-weight:700;cursor:pointer">Save</button>
+        <button id="matUpdBtn" onclick="updatePrices()" style="height:36px;padding:0 14px;border-radius:8px;border:1.5px solid #1B5E20;background:#fff;color:#1B5E20;font-size:13px;font-weight:700;cursor:pointer">Update</button>
+        <button onclick="addMaterial()" style="width:44px;height:44px;border-radius:6px;border:2px solid #1a1a1a;background:#fff;color:#1a1a1a;font-size:22px;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:400;line-height:1">+</button>
+      </div>
+    </div>
+    <div id="matUsedBody"></div>
+    <div style="padding:12px 16px 4px;font-size:13px;font-weight:700;color:#1B5E20;text-transform:uppercase;letter-spacing:.05em;border-top:.5px solid rgba(0,0,0,.1)">Company materials</div>
+    <div id="matMasterBody" style="overflow-x:auto"></div>
+  </div>
+</div>
+<!-- Costing page -->
+<div class="page" id="pgCosting" style="display:none">
+  <div class="master-card">
+    <div style="padding:16px;border-bottom:.5px solid rgba(0,0,0,.1);font-size:18px;font-weight:500;color:#1a1a1a">Costing</div>
+    <div id="costBody"></div>
+  </div>
+</div>
+<div class="bottomnav" id="bottomnav" style="display:grid;grid-template-columns:repeat(5,1fr);width:100%;position:fixed;bottom:0;left:0;right:0">
+  <button class="bni on" aria-label="PET INK">
+    <div class="bni-dot"></div>
+    <svg viewBox="0 0 24 24"><path d="M9 3h6m-6 0v6l-4 9a1 1 0 00.9 1.5h12.2A1 1 0 0019 18l-4-9V3M9 3h6"/></svg>
+    <span class="bni-lbl">PET INK</span>
+  </button>
+  <button class="bni" aria-label="POLY INK">
+    <div class="bni-dot"></div>
+    <svg viewBox="0 0 24 24"><path d="M6 2h12v6l2 4v8a2 2 0 01-2 2H6a2 2 0 01-2-2v-8l2-4V2z"/><path d="M6 8h12"/></svg>
+    <span class="bni-lbl">POLY INK</span>
+  </button>
+  <button class="bni" aria-label="Material List">
+    <div class="bni-dot"></div>
+    <svg viewBox="0 0 24 24"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/><path d="M9 12h6M9 16h4"/></svg>
+    <span class="bni-lbl">Materials</span>
+  </button>
+  <button class="bni" aria-label="Costing">
+    <div class="bni-dot"></div>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 8h6M9 12h6M10 8c3 0 3 4 0 4l4 4"/></svg>
+    <span class="bni-lbl">Costing</span>
+  </button>
+  <button class="bni" aria-label="Settings">
+    <div class="bni-dot"></div>
+    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 010-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 012.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 014 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 010 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+    <span class="bni-lbl">Settings</span>
+  </button>
+</div>
+
+<script>
+const ORIG={
+  vinyl:{label:'Vinyl medium',step:'Step 1',base:150,rows:[
+    {m:'VINYL',g:'TEGS',t:'resin',p:0.25},
+    {m:'ETHYLE ACETATE',g:'SOLVNET',t:'solvent',p:0.335},
+    {m:'TOLUENE',g:'SOLVNET',t:'solvent',p:0.215},
+    {m:'MIBK',g:'SOLVNET',t:'solvent',p:0.12},
+    {m:'MEK',g:'SOLVENT',t:'solvent',p:0.08},
+  ]},
+  eva:{label:'EVA medium',step:'Step 2',base:160,rows:[
+    {m:'EVA',g:'4260',t:'resin',p:0.2},
+    {m:'ETHYLE ACETATE',g:'SOLVNET',t:'solvent',p:0.2},
+    {m:'TOLUENE',g:'SOLVNET',t:'solvent',p:0.6},
+  ]},
+  middem:{label:'Middem ink',step:'',base:200,rows:[
+    {m:'VINYL MED.',g:'10%',t:'resin',p:0.40},
+    {m:'PU MED.7679',g:'55%',t:'resin',p:0.02},
+    {m:'MEK OF BATCH',g:'4.80%',t:'solvent',p:0.03},
+    {m:'MIBK OF BATCH',g:'3.20%',t:'solvent',p:0.05},
+    {m:'TOL OF BATCH',g:'55%',t:'solvent',p:0.13},
+    {m:'EA OF BATCH',g:'45%',t:'solvent',p:0.17},
+    {m:'EVA MED.',g:'4%',t:'resin',p:0.20},
+  ]},
+  mg1:{label:'Concentrated ink Magenta',step:'Stage 1',base:177.88,rows:[
+    {m:'SUDARED',g:'100.00%',t:'pigment',p:32.018/177.88},
+    {m:'Vinyl med.',g:'25.00%',t:'resin',p:59.964/177.88,src:'vinyl'},
+    {m:'WND',g:'100.00%',t:'additive',p:1.992/177.88},
+    {m:'ED30',g:'100.00%',t:'additive',p:1.192/177.88},
+    {m:'EA',g:'0.00%',t:'solvent',p:53.364/177.88},
+    {m:'TOL',g:'0.00%',t:'solvent',p:29.35/177.88},
+  ]},
+  mg2:{label:'Let down ink Magenta',step:'Stage 2 (Final)',base:200,rows:[
+    {m:'MAGENTA-VAEVA-C',g:'28.22%',t:'pigment',p:88.9/200,src:'mg1'},
+    {m:'Vinyl med.',g:'25.00%',t:'resin',p:18/200,src:'vinyl'},
+    {m:'EVAMED',g:'20.00%',t:'resin',p:40/200,src:'eva'},
+    {m:'ARSR200D',g:'100.00%',t:'additive',p:0.6/200},
+    {m:'ANTISATIC',g:'100.00%',t:'additive',p:0.4/200},
+    {m:'DEFORM',g:'100.00%',t:'additive',p:0.4/200},
+    {m:'MIBK',g:'0.00%',t:'solvent',p:8/200},
+    {m:'MEK',g:'0.00%',t:'solvent',p:5/200},
+    {m:'EA',g:'0.00%',t:'solvent',p:32/200},
+    {m:'TOL',g:'0.00%',t:'solvent',p:6.7/200},
+  ]},
+};
+
+(function(){
+  [['cy','Cyan','CYAN PIGMENT','CYAN-VAEVA-C'],['ye','Yellow','YELLOW PIGMENT','YELLOW-VAEVA-C']].forEach(([p,L,pig,pre])=>{
+    const a=JSON.parse(JSON.stringify(ORIG.mg1)), b=JSON.parse(JSON.stringify(ORIG.mg2));
+    a.label='Concentrated ink '+L; b.label='Let down ink '+L;
+    a.rows.forEach(r=>{if(r.m==='SUDARED')r.m=pig;});
+    b.rows.forEach(r=>{if(r.m==='MAGENTA-VAEVA-C'){r.m=pre;r.src=p+'1';}});
+    ORIG[p+'1']=a; ORIG[p+'2']=b;
+  });
+    ORIG.wh1={label:'Concentrated ink White',step:'Stage 1',base:300,rows:[
+      {m:'PIGMENT TIO2',g:'TR36',t:'pigment',p:150/300},
+      {m:'Vinyl med.',g:'25.00%',t:'resin',p:45/300,src:'vinyl'},
+      {m:'WND',g:'100.00%',t:'additive',p:3/300},
+      {m:'ED30',g:'100.00%',t:'additive',p:1.2/300},
+      {m:'EA',g:'0.00%',t:'solvent',p:30/300},
+      {m:'TOL',g:'0.00%',t:'solvent',p:52.8/300},
+      {m:'FILLER',g:'POLYGLOSS',t:'pigment',p:18/300},
+    ]};
+    ORIG.wh2={label:'Let down ink White',step:'Stage 2 (Final)',base:200,rows:[
+      {m:'WHITE-VAEVA-C',g:'',t:'pigment',p:100/200,src:'wh1'},
+      {m:'Vinyl med.',g:'25.00%',t:'resin',p:33/200,src:'vinyl'},
+      {m:'EVAMED',g:'20.00%',t:'resin',p:40/200,src:'eva'},
+      {m:'ANTISATIC',g:'100.00%',t:'additive',p:0.4/200},
+      {m:'ARSR200D',g:'100.00%',t:'additive',p:0.6/200},
+      {m:'DEFORM',g:'100.00%',t:'additive',p:0.3/200},
+      {m:'MIBK',g:'0.00%',t:'solvent',p:4.2/200},
+      {m:'MEK',g:'0.00%',t:'solvent',p:2.2/200},
+      {m:'EA',g:'0.00%',t:'solvent',p:19.3/200},
+    ]};
+  // order
+  const o={};['vinyl','eva','cy1','cy2','mg1','mg2','ye1','ye2','wh1','wh2','middem'].forEach(k=>{if(ORIG[k])o[k]=ORIG[k];});
+  Object.keys(ORIG).forEach(k=>delete ORIG[k]);Object.assign(ORIG,o);
+})();
+
+const POLY_ORIG={
+  ketonic:{label:'Ketonic resin',step:'',base:160,rows:[
+    {m:'KETONIC',g:'US 100',t:'resin',p:0.50},
+    {m:'NBA',g:'SOLVENT',t:'solvent',p:0.00},
+    {m:'TOLUENE',g:'SOLVENT',t:'solvent',p:0.25},
+    {m:'IPA',g:'SOLVENT',t:'solvent',p:0.25},
+  ]},
+  white_poly:{label:'White poly ink',step:'',base:200,rows:[
+    {m:'TOL OF BATCH',g:'50%',t:'solvent',p:0.139},
+    {m:'IPA OF BATCH',g:'50%',t:'solvent',p:0.139},
+    {m:'NBA OF BATCH',g:'10%',t:'solvent',p:0.0995},
+    {m:'POLY. RESIN',g:'25.00%',t:'resin',p:0.25},
+    {m:'---',g:'',t:'sep',p:0},
+    {m:'PIGMENT TIO2',g:'TR36',t:'pigment',p:0.25},
+    {m:'FILLER',g:'POLYGLOSS',t:'pigment',p:0.03},
+    {m:'PE WAX',g:'AUM 9',t:'additive',p:0.0125},
+    {m:'---',g:'',t:'sep',p:0},
+    {m:'KETO. RESIN',g:'4%',t:'resin',p:0.08},
+  ]},
+  cmy_poly:{label:'C,M,Y poly ink',step:'',base:200,rows:[
+    {m:'TOL OF BATCH',g:'60%',t:'solvent',p:0.2938},
+    {m:'IPA OF BATCH',g:'40%',t:'solvent',p:0.1892},
+    {m:'NBA OF BATCH',g:'10%',t:'solvent',p:0.0945},
+    {m:'POLY. RESIN',g:'25.00%',t:'resin',p:0.25},
+    {m:'---',g:'',t:'sep',p:0},
+    {m:'PIGMENT TIO2',g:'pig',t:'pigment',p:0.08},
+    {m:'FILLER',g:'',t:'pigment',p:0.00},
+    {m:'PE WAX',g:'AUM 9',t:'additive',p:0.0125},
+    {m:'---',g:'',t:'sep',p:0},
+    {m:'KETO. RESIN',g:'4%',t:'resin',p:0.08},
+  ]}
+};
+
+const KEYS=Object.keys(ORIG);
+const POLY_KEYS=Object.keys(POLY_ORIG);
+const COLS={solvent:'#1D9E75',resin:'#7F77DD',pigment:'#BA7517',additive:'#9C27B0'};
+const PCLS={solvent:'ps',resin:'pr',pigment:'pp',additive:'pa'};
+const TYPES=['solvent','resin','pigment','additive'];
+const state=JSON.parse(JSON.stringify(ORIG));
+const polyState=JSON.parse(JSON.stringify(POLY_ORIG));
+const batches={vinyl:150,eva:160,middem:200,cy1:177.88,cy2:200,mg1:177.88,mg2:200,ye1:177.88,ye2:200,wh1:300,wh2:200};
+let lossStr={wh2:'2',wh1:'2',middem:'2',vinyl:'2',eva:'2',cy1:'2',cy2:'2',mg1:'2',mg2:'2',ye1:'2',ye2:'2'};
+try{Object.assign(lossStr,JSON.parse(localStorage.getItem('inkki_loss')||'{}'))}catch(e){}
+const polyBatches={ketonic:160,white_poly:200,cmy_poly:200};
+function saveBatches(){try{localStorage.setItem('inkki_batches',JSON.stringify({pet:batches,poly:polyBatches}));}catch(e){}}
+(function(){try{const b=JSON.parse(localStorage.getItem('inkki_batches')||'{}');
+  [['pet',batches],['poly',polyBatches]].forEach(([n,o])=>{const src=b[n]||{};Object.keys(o).forEach(k=>{const v=Number(src[k]);if(isFinite(v)&&v>=0&&src[k]!==undefined&&src[k]!==null)o[k]=v;});});
+}catch(e){}})();
+let activeSheet='vinyl';
+let activePolySheet='ketonic';
+
+const fp=v=>parseFloat(String(v).replace(/[^0-9.]/g,''))||0;
+const fk=(v,d=3)=>v.toFixed(d);
+const fpct=v=>(v*100).toFixed(2);
+
+function toggleSection(bodyId, chevId){
+  const bodyEl=document.getElementById(bodyId);
+  const chevEl=document.getElementById(chevId);
+  if(!bodyEl||!chevEl) return;
+  const open=bodyEl.classList.toggle('open');
+  chevEl.classList.toggle('open',open);
+  if(bodyId==='petMaster' && open) buildMaster();
+  if(bodyId==='polyMaster' && open) buildPolyMaster();
+  if(bodyId==='matMaster' && open) buildMatMaster();
+}
+
+function buildPolyMaster(){
+  document.getElementById('polyMcSections').innerHTML=POLY_KEYS.map(k=>{
+    const d=polyState[k];
+    const sum=d.rows.reduce((a,r)=>a+r.p,0);
+    const origSum=POLY_ORIG[k].rows.reduce((a,r)=>a+r.p,0);
+    const ok=Math.abs(sum-1)<=0.005;
+    return`<div class="mc-section" style="padding:0;border-bottom:1px solid rgba(0,0,0,.08)">
+      <div class="mc-drop-hd" onclick="toggleDrop('pmcd-${k}','pmda-${k}')" style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;cursor:pointer;background:#F9FBF9;user-select:none;-webkit-user-select:none">
+        <div style="display:flex;align-items:center;gap:8px">
+          <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:var(--ac,#1B5E20);stroke-width:2;stroke-linecap:round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+          <span style="font-size:13px;font-weight:700;color:var(--ac,#1B5E20);text-transform:uppercase;letter-spacing:.04em">${d.label}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:11px;color:${ok?'var(--ac2,#388E3C)':'#C62828'};font-weight:600">${(sum*100).toFixed(2)}%</span>
+          <svg id="pmda-${k}" viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:var(--ac,#1B5E20);stroke-width:2;stroke-linecap:round;transition:transform .25s"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+      </div>
+      <div id="pmcd-${k}" style="display:none;padding:0 16px 12px">
+        <div class="mc-col-hd" style="padding:8px 0 6px">
+          <span style="flex:1;width:25%;font-size:10px;color:#888">Material</span>
+          <span style="width:25%;text-align:center;font-size:10px;color:var(--ac2,#388E3C);font-weight:700">OLD %</span>
+          <span style="width:25%;text-align:center;font-size:10px;color:#E65100;font-weight:700">NEW %</span>
+        </div>
+        ${d.rows.map((r,i)=>{
+          if(r.t==='sep') return`<div style="height:3px;background:var(--ac,#1B5E20);border-radius:2px;margin:4px 0"></div>`;
+          const isNew=r._new===true;
+          const origRow=isNew?null:POLY_ORIG[k].rows[i];
+          const origP=origRow?origRow.p:r.p;
+          const ch=!isNew&&Math.abs(r.p-origP)>0.00001;
+          return`<div class="mc-row">
+            <span style="flex:1;font-size:13px;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.m}${isNew?'<span style="font-size:9px;padding:1px 5px;border-radius:8px;background:var(--acbg,#E8F5E9);color:var(--ac,#1B5E20);font-weight:700;margin-left:4px">NEW</span>':''}</span>
+            <span style="width:20%;text-align:center;font-size:12px;color:var(--ac2,#388E3C);font-weight:600;font-variant-numeric:tabular-nums">${fpct(origP)}%</span>
+            <div style="width:20%;display:flex;align-items:center;gap:3px">
+              <input type="tel" inputmode="decimal" autocomplete="off" enterkeyhint="next" class="pf${ch?' ch':''}" id="pmp-${k}-${i}" value="${fpct(r.p)}" style="width:100%">
+              <span class="pu">%</span>
+            </div>
+            <button class="del-poly-btn" data-k="${k}" data-i="${i}" style="width:26px;height:26px;flex-shrink:0;border-radius:6px;border:1.5px solid #FFCDD2;background:#FFEBEE;color:#C62828;cursor:pointer;display:none;align-items:center;justify-content:center;margin-left:4px">
+              <svg viewBox="0 0 24 24" style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+            </button>
+          </div>`;
+        }).join('')}
+        <div class="mc-tot" style="gap:12px;margin-top:6px">
+          <span class="mc-tot-lbl">Original</span>
+          <span style="font-size:12px;font-weight:600;color:var(--ac2,#388E3C)">${(origSum*100).toFixed(2)}%</span>
+          <span class="mc-tot-lbl" style="margin-left:4px">New</span>
+          <span class="${ok?'tok':'tbad'}" id="pmptot-${k}">${(sum*100).toFixed(2)}%</span>
+        </div>
+        <div style="display:flex;gap:8px;padding:10px 0 2px">
+          <button id="polyReplBtn-${k}" style="flex:1;height:42px;font-size:13px;border-radius:14px;border:none;background:var(--ac3,#2E7D32);color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600" onclick="togglePolyDeleteMode('${k}')">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+            Master replace
+          </button>
+          <button class="btn-apply" style="flex:1;height:42px;font-size:13px" onclick="applyPolySheet('${k}')">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round"><path d="M20 6L9 17l-5-5"/></svg>
+            SAVE
+          </button>
+          <button style="height:42px;padding:0 14px;border-radius:14px;border:1.5px solid var(--acbd,#A5D6A7);background:var(--acbg,#E8F5E9);color:var(--ac,#1B5E20);font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px" onclick="showAddRowPolyForm('${k}')">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>
+            Add row
+          </button>
+          <button class="btn-reset" style="height:42px;font-size:12px;padding:0 12px" onclick="resetPolySheet('${k}')">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round"><path d="M3 12a9 9 0 109-9H3m0 0l4-4m-4 4l4 4"/></svg>
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  // input handled by global delegation below
+}
+
+// Global poly master input handler (set once)
+if(!window._polyMasterListenerSet){
+  window._polyMasterListenerSet=true;
+  document.addEventListener('input',e=>{
+    if(!e.target.classList.contains('pf')) return;
+    if(!e.target.id.startsWith('pmp-')) return;
+    const parts=e.target.id.split('-');
+    const pk=parts[1],i=parseInt(parts[2]);
+    const v=fp(e.target.value)/100;
+    if(!polyState[pk]||!polyState[pk].rows[i]) return;
+    polyState[pk].rows[i].p=v;
+    const sum=polyState[pk].rows.reduce((a,r)=>a+r.p,0);
+    const ok=Math.abs(sum-1)<=0.005;
+    const tot=document.getElementById('pmptot-'+pk);
+    if(tot){tot.textContent=(sum*100).toFixed(2)+'%';tot.className=ok?'tok':'tbad';}
+    const isNew=polyState[pk].rows[i]._new===true;
+    const origRow=isNew?null:POLY_ORIG[pk].rows[i];
+    e.target.classList.toggle('ch',!isNew&&origRow&&Math.abs(v-origRow.p)>0.00001);
+    if(pk===activePolySheet) renderPolySheet(pk);
+  });
+}
+
+const _polyDelMode={};
+function togglePolyDeleteMode(k){
+  _polyDelMode[k]=!_polyDelMode[k];
+  const btn=document.getElementById('polyReplBtn-'+k);
+  const btns=document.querySelectorAll('.del-poly-btn[data-k="'+k+'"]');
+  if(_polyDelMode[k]){
+    btns.forEach(b=>b.style.display='flex');
+    if(btn){btn.style.background='#C62828';btn.innerHTML='<svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round"><path d="M18 6L6 18M6 6l12 12"/></svg> Done';}
+  }else{
+    btns.forEach(b=>b.style.display='none');
+    if(btn){btn.style.background='#2E7D32';btn.innerHTML='<svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> Master replace';}
+  }
+}
+
+document.addEventListener('click',e2=>{
+  const btn=e2.target.closest('.del-poly-btn');
+  if(!btn) return;
+  deletePolySheetRow(btn.dataset.k, parseInt(btn.dataset.i));
+});
+
+function deletePolySheetRow(k,i){
+  const row=polyState[k].rows[i];
+  if(!row) return;
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML=`<div style="background:#fff;border-radius:20px;width:100%;max-width:340px;overflow:hidden">
+    <div style="background:#FFEBEE;padding:14px 16px;border-bottom:.5px solid rgba(0,0,0,.08);display:flex;align-items:center;gap:10px">
+      <svg viewBox="0 0 24 24" style="width:20px;height:20px;fill:none;stroke:#C62828;stroke-width:2;stroke-linecap:round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+      <div style="font-size:14px;font-weight:700;color:#C62828">Delete row</div>
+    </div>
+    <div style="padding:16px;font-size:14px;color:#1a1a1a;text-align:center"><b>"${row.m}"</b> delete કરવું છે?</div>
+    <div style="display:flex;gap:10px;padding:4px 16px 16px">
+      <button id="pDelCancel" style="flex:1;height:46px;border-radius:12px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:14px;font-weight:600;cursor:pointer">Cancel</button>
+      <button id="pDelOk" style="flex:1;height:46px;border-radius:12px;border:none;background:#C62828;color:#fff;font-size:14px;font-weight:700;cursor:pointer">Delete</button>
+    </div>
+  </div>`;
+  document.body.appendChild(ov);
+  document.getElementById('pDelCancel').onclick=()=>ov.remove();
+  document.getElementById('pDelOk').onclick=()=>{
+    ov.remove();
+    polyState[k].rows.splice(i,1);
+    if(!row._new && POLY_ORIG[k].rows[i]) POLY_ORIG[k].rows.splice(i,1);
+    buildPolyMaster();
+    if(k===activePolySheet) renderPolySheet(k);
+    showToast('Deleted: '+row.m);
+  };
+}
+
+function showAddRowPolyForm(srcKey){
+  showAddRowForm(null);
+  setTimeout(()=>{
+    KEYS.forEach(k=>{const c=document.getElementById('ars-'+k);if(c)c.checked=false;});
+    const cb=document.getElementById('arsp-'+srcKey);
+    if(cb) cb.checked=true;
+  },50);
+}
+
+function applyPolySheet(k){
+  const d=polyState[k];
+  const changes=[];
+  d.rows.forEach((r,i)=>{
+    if(r.t==='sep') return;
+    const el=document.getElementById('pmp-'+k+'-'+i);
+    if(!el) return;
+    const newVal=fp(el.value)/100;
+    const oldVal=POLY_ORIG[k].rows[i].p;
+    if(Math.abs(newVal-oldVal)>0.00001)
+      changes.push({name:r.m,old:(oldVal*100).toFixed(2),nw:(newVal*100).toFixed(2),i,newVal});
+  });
+  if(changes.length===0){showToast('No changes to save');return;}
+  const newVals={};
+  d.rows.forEach((_,i)=>{const el=document.getElementById('pmp-'+k+'-'+i);if(el) newVals[i]=fp(el.value)/100;});
+  const existing=document.getElementById('confirmOverlay');
+  if(existing) existing.remove();
+  const rowsHtml=changes.map(c=>`<tr>
+    <td style="padding:8px 10px;font-size:13px;font-weight:600;color:#1a1a1a;border-bottom:.5px solid rgba(0,0,0,.08)">${c.name}</td>
+    <td style="padding:8px 10px;font-size:13px;color:#388E3C;font-weight:700;text-align:center;border-bottom:.5px solid rgba(0,0,0,.08)">${c.old}%</td>
+    <td style="padding:8px 10px;font-size:13px;color:#E65100;font-weight:700;text-align:center;border-bottom:.5px solid rgba(0,0,0,.08)">${c.nw}%</td>
+  </tr>`).join('');
+  const ov=document.createElement('div');
+  ov.id='confirmOverlay';
+  ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML=`<div style="background:#fff;border-radius:20px;width:100%;max-width:380px;overflow:hidden">
+    <div style="background:#FFF3E0;padding:16px;display:flex;align-items:center;gap:10px;border-bottom:.5px solid rgba(0,0,0,.08)">
+      <svg viewBox="0 0 24 24" style="width:22px;height:22px;fill:none;stroke:#E65100;stroke-width:2.5;stroke-linecap:round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+      <div><div style="font-size:14px;font-weight:700;color:#E65100">Master save warning</div>
+      <div style="font-size:12px;color:#BF360C">${polyState[k].label} — ${changes.length} value${changes.length>1?'s':''} will change</div></div>
+    </div>
+    <div style="padding:12px 14px 6px"><table style="width:100%;border-collapse:collapse">
+      <thead><tr>
+        <th style="padding:6px 10px;font-size:11px;font-weight:700;color:#555;text-align:left;text-transform:uppercase">Material</th>
+        <th style="padding:6px 10px;font-size:11px;font-weight:700;color:#388E3C;text-align:center;text-transform:uppercase">Old %</th>
+        <th style="padding:6px 10px;font-size:11px;font-weight:700;color:#E65100;text-align:center;text-transform:uppercase">New %</th>
+      </tr></thead><tbody>${rowsHtml}</tbody>
+    </table></div>
+    <div style="padding:6px 14px 4px;font-size:12px;color:#888;text-align:center">Old % will be permanently replaced. Continue?</div>
+    <div style="display:flex;gap:10px;padding:12px 14px 16px">
+      <button onclick="document.getElementById('confirmOverlay').remove()" style="flex:1;height:46px;border-radius:12px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:14px;font-weight:600;cursor:pointer">Cancel</button>
+      <button id="polyConfirmOk" style="flex:1;height:46px;border-radius:12px;border:none;background:#1B5E20;color:#fff;font-size:14px;font-weight:700;cursor:pointer">OK — Replace</button>
+    </div></div>`;
+  document.body.appendChild(ov);
+  document.getElementById('polyConfirmOk').addEventListener('click',()=>{
+    ov.remove();
+    Object.entries(newVals).forEach(([i,v])=>{polyState[k].rows[i].p=v;POLY_ORIG[k].rows[i].p=v;});
+    buildPolyMaster();
+    if(k===activePolySheet) renderPolySheet(k);
+    showToast('Saved: '+polyState[k].label);
+  });
+}
+
+function resetPolySheet(k){
+  POLY_ORIG[k].rows.forEach((r,i)=>{polyState[k].rows[i].p=r.p});
+  buildPolyMaster();
+  if(k===activePolySheet) renderPolySheet(k);
+}
+
+function buildMaster(){
+  document.getElementById('mcSections').innerHTML=KEYS.map(k=>{
+    const d=state[k];
+    const sum=d.rows.reduce((a,r)=>a+r.p,0);
+    const origSum=ORIG[k].rows.reduce((a,r)=>a+r.p,0);
+    const ok=Math.abs(sum-1)<=0.005;
+    return`<div class="mc-section" style="padding:0;border-bottom:1px solid rgba(0,0,0,.08)">
+      <div class="mc-drop-hd" onclick="toggleDrop('mcd-${k}','mda-${k}')" style="display:flex;align-items:center;justify-content:space-between;padding:13px 16px;cursor:pointer;background:#F9FBF9;user-select:none;-webkit-user-select:none">
+        <div style="display:flex;align-items:center;gap:8px">
+          <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#1B5E20;stroke-width:2;stroke-linecap:round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+          <span style="font-size:13px;font-weight:700;color:#1B5E20;text-transform:uppercase;letter-spacing:.04em">${d.label}${d.step?' — '+d.step:''}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span style="font-size:11px;color:${ok?'#388E3C':'#C62828'};font-weight:600">${(sum*100).toFixed(2)}%</span>
+          <svg id="mda-${k}" viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:#1B5E20;stroke-width:2;stroke-linecap:round;transition:transform .25s"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+      </div>
+      <div id="mcd-${k}" style="display:none;padding:0 16px 12px">
+        <div class="mc-col-hd" style="padding:8px 0 6px">
+          <span style="flex:1;font-size:10px;color:#888">Material</span>
+          <span style="width:20%;text-align:center;font-size:10px;color:#388E3C;font-weight:700">OLD %</span>
+          <span style="width:20%;text-align:center;font-size:10px;color:#E65100;font-weight:700">NEW %</span>
+          <span style="width:28px"></span>
+        </div>
+        ${d.rows.map((r,i)=>{
+          if(r.t==='sep') return`<div style="height:3px;background:#1B5E20;border-radius:2px;margin:4px 0"></div>`;
+          const isNew=r._new===true;
+          const orig=isNew?null:ORIG[k].rows[i];
+          const origP=orig?orig.p:r.p;
+          const ch=!isNew&&Math.abs(r.p-origP)>0.00001;
+          return`<div class="mc-row">
+            <span style="flex:1;font-size:13px;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${r.m}">${r.m}${isNew?'<span style="font-size:9px;padding:1px 5px;border-radius:8px;background:#E8F5E9;color:#1B5E20;font-weight:700;margin-left:4px">NEW</span>':''}</span>
+            <span style="width:20%;text-align:center;font-size:12px;color:#388E3C;font-variant-numeric:tabular-nums;font-weight:600">${fpct(origP)}%</span>
+            <div style="width:20%;display:flex;align-items:center;gap:3px">
+              <input type="tel" inputmode="decimal" autocomplete="off" enterkeyhint="next" class="pf${ch?' ch':''}" id="mp-${k}-${i}" value="${fpct(r.p)}" style="width:100%">
+              <span class="pu">%</span>
+            </div>
+            <button class="del-row-btn" data-k="${k}" data-i="${i}" style="width:26px;height:26px;flex-shrink:0;border-radius:6px;border:1.5px solid #FFCDD2;background:#FFEBEE;color:#C62828;cursor:pointer;display:none;align-items:center;justify-content:center;margin-left:4px">
+              <svg viewBox="0 0 24 24" style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+            </button>
+          </div>`;
+        }).join('')}
+        <div class="mc-tot" style="gap:12px;margin-top:6px">
+          <span class="mc-tot-lbl">Original</span>
+          <span style="font-size:12px;font-weight:600;color:#388E3C">${(origSum*100).toFixed(2)}%</span>
+          <span class="mc-tot-lbl" style="margin-left:4px">New</span>
+          <span class="${ok?'tok':'tbad'}" id="mptot-${k}">${(sum*100).toFixed(2)}%</span>
+        </div>
+        <div style="display:flex;gap:8px;padding:10px 0 2px">
+          <button id="masterReplBtn-${k}" style="flex:1;height:42px;font-size:13px;border-radius:14px;border:none;background:#2E7D32;color:#fff;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:600" onclick="toggleDeleteMode('${k}')">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
+            Master replace
+          </button>
+          <button class="btn-apply" style="flex:1;height:42px;font-size:13px" onclick="applySheet('${k}')">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round"><path d="M20 6L9 17l-5-5"/></svg>
+            SAVE
+          </button>
+          <button style="height:42px;padding:0 14px;border-radius:14px;border:1.5px solid #A5D6A7;background:#E8F5E9;color:#1B5E20;font-size:13px;font-weight:600;cursor:pointer;display:flex;align-items:center;gap:5px" onclick="showAddRowForm('${k}')">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>
+            Add row
+          </button>
+          <button class="btn-reset" style="height:42px;font-size:12px;padding:0 12px" onclick="resetSheet('${k}')">
+            <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><path d="M3 12a9 9 0 109-9H3m0 0l4-4m-4 4l4 4"/></svg>
+            Reset
+          </button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function showAddRowForm(srcKey){
+  const existing=document.getElementById('addRowOverlay');
+  if(existing) existing.remove();
+
+  const petOpts=KEYS.map(k=>`
+    <label style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:.5px solid rgba(0,0,0,.06);cursor:pointer">
+      <input type="checkbox" id="ars-${k}" ${k===srcKey?'checked':''} style="width:18px;height:18px;accent-color:#1B5E20;cursor:pointer">
+      <span style="font-size:13px;color:#1a1a1a">🔵 ${state[k].label}${state[k].step?' — '+state[k].step:''}</span>
+    </label>`).join('');
+
+  const polyOpts=POLY_KEYS.map(k=>`
+    <label style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:.5px solid rgba(0,0,0,.06);cursor:pointer">
+      <input type="checkbox" id="arsp-${k}" style="width:18px;height:18px;accent-color:#7F77DD;cursor:pointer">
+      <span style="font-size:13px;color:#1a1a1a">🟣 ${polyState[k].label}</span>
+    </label>`).join('');
+
+  const ov=document.createElement('div');
+  ov.id='addRowOverlay';
+  ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:9999;overflow-y:auto;display:flex;align-items:flex-start;justify-content:center;padding:20px';
+  const lbl=t=>`<div style="font-size:11px;font-weight:700;color:#555;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">${t}</div>`;
+  const inp=(id,ph)=>`<input id="${id}" type="text" placeholder="${ph}" autocomplete="off" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:14px;background:#fafafa;-webkit-appearance:none">`;
+
+  ov.innerHTML=`
+    <div style="background:#fff;border-radius:20px;width:100%;max-width:400px;overflow:hidden;margin-top:10px">
+      <div style="background:#E8F5E9;padding:14px 16px;border-bottom:.5px solid rgba(0,0,0,.08)">
+        <div style="font-size:15px;font-weight:700;color:#1B5E20;display:flex;align-items:center;gap:8px">
+          <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.5;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>
+          Add new material row
+        </div>
+        <div style="font-size:12px;color:#388E3C;margin-top:2px">PET અને POLY sheets select કરો</div>
+      </div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:13px">
+
+        <div>${lbl('Material name')}${inp('arName','e.g. PE WAX')}</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>${lbl('Type')}
+            <select id="arType" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:13px;background:#fafafa;-webkit-appearance:none">
+              <option value="solvent">Solvent</option>
+              <option value="resin">Resin</option>
+              <option value="pigment">Pigment</option>
+              <option value="additive">Additive</option>
+            </select>
+          </div>
+          <div>${lbl('% value')}
+            <div style="display:flex;align-items:center;gap:6px">
+              <input id="arPct" type="tel" placeholder="0.00" autocomplete="off" style="flex:1;padding:10px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:14px;background:#fafafa;text-align:right">
+              <span style="font-size:13px;color:#888">%</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          ${lbl('PET INK sheets')}
+          <div style="border:1.5px solid #ddd;border-radius:10px;padding:4px 12px;background:#fafafa;margin-bottom:10px">
+            ${petOpts}
+          </div>
+          ${lbl('POLY INK sheets')}
+          <div style="border:1.5px solid #EDE7F6;border-radius:10px;padding:4px 12px;background:#F8F5FF">
+            ${polyOpts}
+          </div>
+        </div>
+
+      </div>
+      <div style="display:flex;gap:10px;padding:4px 16px 16px">
+        <button onclick="document.getElementById('addRowOverlay').remove()" style="flex:1;height:48px;border-radius:12px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:14px;font-weight:600;cursor:pointer">Cancel</button>
+        <button onclick="confirmAddRow()" style="flex:1;height:48px;border-radius:12px;border:none;background:#1B5E20;color:#fff;font-size:15px;font-weight:700;cursor:pointer">Add row</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  setTimeout(()=>document.getElementById('arName').focus(),100);
+}
+
+function confirmAddRow(){
+  const m=document.getElementById('arName').value.trim().toUpperCase();
+  const g='';
+  const t=document.getElementById('arType').value;
+  const p=fp(document.getElementById('arPct').value)/100;
+  if(!m){showToast('Enter material name');return;}
+
+  const added=[];
+  // PET sheets
+  KEYS.forEach(k=>{
+    const cb=document.getElementById('ars-'+k);
+    if(cb&&cb.checked){
+      state[k].rows.push({m,g,t,p,_new:true});
+      added.push(state[k].label);
+      renderSheet(activeSheet);
+    }
+  });
+  // POLY sheets
+  POLY_KEYS.forEach(k=>{
+    const cb=document.getElementById('arsp-'+k);
+    if(cb&&cb.checked){
+      polyState[k].rows.push({m,g,t,p,_new:true});
+      added.push(polyState[k].label);
+      if(k===activePolySheet) renderPolySheet(k);
+    }
+  });
+
+  document.getElementById('addRowOverlay').remove();
+  buildMaster();
+  showToast('Added "'+m+'" to: '+added.join(', '));
+}
+
+function deleteSheetRow(k,i){
+  const row=state[k].rows[i];
+  if(!row) return;
+  const ov=document.createElement('div');
+  ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML=`
+    <div style="background:#fff;border-radius:20px;width:100%;max-width:340px;overflow:hidden">
+      <div style="background:#FFEBEE;padding:14px 16px;border-bottom:.5px solid rgba(0,0,0,.08);display:flex;align-items:center;gap:10px">
+        <svg viewBox="0 0 24 24" style="width:20px;height:20px;flex-shrink:0;fill:none;stroke:#C62828;stroke-width:2;stroke-linecap:round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        <div style="font-size:14px;font-weight:700;color:#C62828">Delete row</div>
+      </div>
+      <div style="padding:16px;font-size:14px;color:#1a1a1a;text-align:center">
+        <b>"${row.m}"</b> ને <b>${state[k].label}</b> માંથી delete કરવું છે?
+      </div>
+      <div style="display:flex;gap:10px;padding:4px 16px 16px">
+        <button id="delCancel" style="flex:1;height:46px;border-radius:12px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:14px;font-weight:600;cursor:pointer">Cancel</button>
+        <button id="delOk" style="flex:1;height:46px;border-radius:12px;border:none;background:#C62828;color:#fff;font-size:14px;font-weight:700;cursor:pointer">Delete</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  document.getElementById('delCancel').onclick=()=>ov.remove();
+  document.getElementById('delOk').onclick=()=>{
+    ov.remove();
+    state[k].rows.splice(i,1);
+    if(!row._new && ORIG[k].rows[i]) ORIG[k].rows.splice(i,1);
+    buildMaster();
+    renderSheet(k);
+    showToast('Deleted: '+row.m);
+  };
+}
+
+const _delMode={};
+function toggleDeleteMode(k){
+  _delMode[k]=!_delMode[k];
+  const btn=document.getElementById('masterReplBtn-'+k);
+  const btns=document.querySelectorAll('.del-row-btn[data-k="'+k+'"]');
+  if(_delMode[k]){
+    btns.forEach(b=>b.style.display='flex');
+    if(btn){btn.style.background='#C62828';btn.innerHTML='<svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round"><path d="M18 6L6 18M6 6l12 12"/></svg> Done';}
+  } else {
+    btns.forEach(b=>b.style.display='none');
+    if(btn){btn.style.background='#2E7D32';btn.innerHTML='<svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:#fff;stroke-width:2.5;stroke-linecap:round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg> Master replace';}
+  }
+}
+
+document.addEventListener('click',e=>{
+  const btn=e.target.closest('.del-row-btn');
+  if(!btn) return;
+  const k=btn.dataset.k;
+  const i=parseInt(btn.dataset.i);
+  deleteSheetRow(k,i);
+});
+
+function toggleDrop(bodyId, arrowId){
+  const body=document.getElementById(bodyId);
+  const arrow=document.getElementById(arrowId);
+  if(!body||!arrow) return;
+  const open=body.style.display==='none';
+  body.style.display=open?'block':'none';
+  arrow.style.transform=open?'rotate(180deg)':'rotate(0deg)';
+}
+
+function applySheet(k){
+  const d=state[k];
+  const changes=[];
+  d.rows.forEach((r,i)=>{
+    const el=document.getElementById('mp-'+k+'-'+i);
+    if(!el) return;
+    const newVal=fp(el.value)/100;
+    const isNew=r._new===true;
+    const oldVal=isNew?0:(ORIG[k].rows[i]?ORIG[k].rows[i].p:r.p);
+    if(isNew||Math.abs(newVal-oldVal)>0.00001){
+      changes.push({name:r.m, old:isNew?'NEW':(oldVal*100).toFixed(2), nw:(newVal*100).toFixed(2), i, newVal, isNew});
+    }
+  });
+  if(changes.length===0){showToast('No changes to save');return;}
+
+  const existing=document.getElementById('confirmOverlay');
+  if(existing) existing.remove();
+
+  const rowsHtml=changes.map(c=>`
+    <tr>
+      <td style="padding:8px 10px;font-size:13px;font-weight:600;color:#1a1a1a;border-bottom:.5px solid rgba(0,0,0,.08)">${c.name}${c.isNew?'<span style="font-size:9px;padding:1px 5px;border-radius:8px;background:#E8F5E9;color:#1B5E20;font-weight:700;margin-left:4px">NEW</span>':''}</td>
+      <td style="padding:8px 10px;font-size:13px;color:#388E3C;font-weight:700;text-align:center;border-bottom:.5px solid rgba(0,0,0,.08)">${c.old}%</td>
+      <td style="padding:8px 10px;font-size:13px;color:#E65100;font-weight:700;text-align:center;border-bottom:.5px solid rgba(0,0,0,.08)">${c.nw}%</td>
+    </tr>`).join('');
+
+  const newVals={};
+  d.rows.forEach((r,i)=>{
+    const el=document.getElementById('mp-'+k+'-'+i);
+    if(el) newVals[i]=fp(el.value)/100;
+  });
+
+  const ov=document.createElement('div');
+  ov.id='confirmOverlay';
+  ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px';
+  ov.innerHTML=`
+    <div style="background:#fff;border-radius:20px;width:100%;max-width:380px;overflow:hidden">
+      <div style="background:#FFF3E0;padding:16px;display:flex;align-items:center;gap:10px;border-bottom:.5px solid rgba(0,0,0,.08)">
+        <svg viewBox="0 0 24 24" style="width:22px;height:22px;flex-shrink:0;fill:none;stroke:#E65100;stroke-width:2.5;stroke-linecap:round"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+        <div>
+          <div style="font-size:14px;font-weight:700;color:#E65100">Master save warning</div>
+          <div style="font-size:12px;color:#BF360C;margin-top:1px">${d.label} — ${changes.length} value${changes.length>1?'s':''} will change</div>
+        </div>
+      </div>
+      <div style="padding:12px 14px 6px">
+        <table style="width:100%;border-collapse:collapse">
+          <thead><tr>
+            <th style="padding:6px 10px;font-size:11px;font-weight:700;color:#555;text-align:left;text-transform:uppercase;letter-spacing:.04em">Material</th>
+            <th style="padding:6px 10px;font-size:11px;font-weight:700;color:#388E3C;text-align:center;text-transform:uppercase;letter-spacing:.04em">Old %</th>
+            <th style="padding:6px 10px;font-size:11px;font-weight:700;color:#E65100;text-align:center;text-transform:uppercase;letter-spacing:.04em">New %</th>
+          </tr></thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+      <div style="padding:6px 14px 4px;font-size:12px;color:#888;text-align:center">Old % will be permanently replaced. Continue?</div>
+      <div style="display:flex;gap:10px;padding:12px 14px 16px">
+        <button onclick="document.getElementById('confirmOverlay').remove()" style="flex:1;height:46px;border-radius:12px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:14px;font-weight:600;cursor:pointer">Cancel</button>
+        <button id="confirmOkBtn" style="flex:1;height:46px;border-radius:12px;border:none;background:#1B5E20;color:#fff;font-size:14px;font-weight:700;cursor:pointer">OK — Replace</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+
+  document.getElementById('confirmOkBtn').addEventListener('click',()=>{
+    ov.remove();
+    Object.entries(newVals).forEach(([i,v])=>{
+      const idx=parseInt(i);
+      state[k].rows[idx].p=v;
+      if(state[k].rows[idx]._new){
+        // New row — add to ORIG and clear _new flag
+        const r=state[k].rows[idx];
+        ORIG[k].rows.push({m:r.m,g:r.g,t:r.t,p:v,...(r.src?{src:r.src}:{})});
+        delete state[k].rows[idx]._new;
+      } else {
+        if(ORIG[k].rows[idx]) ORIG[k].rows[idx].p=v;
+      }
+    });
+    try{
+      const saved=JSON.parse(localStorage.getItem('inkki_saved')||'{}');
+      saved[k]=state[k].rows.map(r=>({m:r.m,g:r.g,t:r.t,p:r.p,...(r.src?{src:r.src}:{})}));
+      localStorage.setItem('inkki_saved',JSON.stringify(saved));
+    }catch(e){}
+    buildMaster();
+    if(isAct(k)) renderSheet(k);
+    showToast('Saved: '+state[k].label);
+  });
+}
+
+function confirmSave(k){}
+
+function saveSheet(k){
+  state[k].rows.forEach((_,i)=>{
+    const el=document.getElementById('mp-'+k+'-'+i);
+    if(el) state[k].rows[i].p=fp(el.value)/100;
+  });
+  try{
+    const saved=JSON.parse(localStorage.getItem('inkki_saved')||'{}');
+    saved[k]=state[k].rows.map(r=>({m:r.m,g:r.g,t:r.t,p:r.p,...(r.src?{src:r.src}:{})}));
+    localStorage.setItem('inkki_saved',JSON.stringify(saved));
+  }catch(e){}
+  buildMaster();
+  if(isAct(k)) renderSheet(k);
+  showToast('Saved: '+state[k].label);
+}
+
+function showToast(msg){
+  let t=document.getElementById('toast');
+  if(!t){t=document.createElement('div');t.id='toast';t.style.cssText='position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:#1B5E20;color:#fff;padding:10px 20px;border-radius:24px;font-size:13px;font-weight:600;z-index:999;transition:opacity .3s';document.body.appendChild(t);}
+  t.textContent=msg;t.style.opacity='1';
+  clearTimeout(t._t);t._t=setTimeout(()=>{t.style.opacity='0'},2000);
+}
+
+function loadSaved(){
+  try{
+    const saved=JSON.parse(localStorage.getItem('inkki_saved')||'{}');
+    KEYS.forEach(k=>{
+      if(!saved[k]) return;
+      const data=saved[k];
+      // New format: array of row objects with m,g,t,p
+      if(data.length>0 && typeof data[0]==='object' && data[0]!==null && 'm' in data[0]){
+        // Validate — check no NaN
+        const valid=data.every(r=>typeof r.p==='number'&&!isNaN(r.p));
+        if(valid){
+          state[k].rows=data.map(r=>({...r}));
+          ORIG[k].rows=data.map(r=>({...r}));
+        }
+      } else if(data.length>0 && typeof data[0]==='number'){
+        // Old format: array of p values — only apply if no NaN
+        const valid=data.every(p=>!isNaN(p));
+        if(valid){
+          data.forEach((p,i)=>{
+            if(state[k].rows[i]) state[k].rows[i].p=p;
+            if(ORIG[k].rows[i]) ORIG[k].rows[i].p=p;
+          });
+        }
+      }
+    });
+  }catch(e){console.warn('loadSaved error:',e);}
+}
+
+function resetSheet(k){
+  // Reset to current ORIG (last saved state)
+  state[k].rows=ORIG[k].rows.map(r=>({...r}));
+  delete pigPct[k];savePig();delete resPct[k];saveRes();
+  buildMaster();
+  if(isAct(k)) renderSheet(k);
+  showToast('Reset: '+state[k].label);
+}
+
+function applyAll(){
+  KEYS.forEach(k=>{
+    state[k].rows.forEach((_,i)=>{
+      const el=document.getElementById('mp-'+k+'-'+i);
+      if(el) state[k].rows[i].p=fp(el.value)/100;
+    });
+  });
+  updateTotals();
+  renderSheet(activeSheet);
+}
+
+function updateTotals(){
+  KEYS.forEach(k=>{
+    const sum=state[k].rows.reduce((a,r)=>a+r.p,0);
+    const ok=Math.abs(sum-1)<=0.005;
+    const el=document.getElementById('mptot-'+k);
+    if(el){el.textContent=(sum*100).toFixed(2)+'%';el.className=ok?'tok':'tbad';}
+    state[k].rows.forEach((_,i)=>{
+      const inp=document.getElementById('mp-'+k+'-'+i);
+      if(inp) inp.classList.toggle('ch',Math.abs(state[k].rows[i].p-ORIG[k].rows[i].p)>0.00001);
+    });
+  });
+}
+
+function resetAll(){
+  KEYS.forEach(k=>{
+    ORIG[k].rows.forEach((r,i)=>{state[k].rows[i].p=r.p});
+    batches[k]=ORIG[k].base;delete pigPct[k];delete resPct[k];
+  });
+  savePig();saveRes();saveBatches();
+  if(document.getElementById('pgSettings').style.display!=='none') buildMaster();
+  renderSheet(activeSheet);
+}
+
+document.addEventListener('input',e=>{
+  if(!e.target.classList.contains('pf'))return;
+  if(e.target.id.startsWith('pmp-'))return;
+  const parts=e.target.id.split('-');
+  const k=parts[1],i=parseInt(parts[2]);
+  if(!state[k]||!state[k].rows[i]) return;
+  const v=fp(e.target.value)/100;
+  state[k].rows[i].p=v;
+  const isNew=state[k].rows[i]._new===true;
+  const origRow=isNew?null:ORIG[k].rows[i];
+  e.target.classList.toggle('ch',!isNew&&origRow&&Math.abs(v-origRow.p)>0.00001);
+  const sum=state[k].rows.reduce((a,r)=>a+r.p,0);
+  const ok=Math.abs(sum-1)<=0.005;
+  const tot=document.getElementById('mptot-'+k);
+  if(tot){tot.textContent=(sum*100).toFixed(2)+'%';tot.className=ok?'tok':'tbad';}
+  if(isAct(k)) renderSheet(k);
+});
+
+function updateSheetTable(k){
+  const tbl=document.getElementById('sheet-table-'+k);
+  if(!tbl) return;
+  const d=state[k];
+  const batch=batches[k]||0;
+  let sumPct=0;
+  d.rows.forEach(r=>{if(r.t!=='sep') sumPct+=r.p});
+  const totalKg=sumPct*batch;
+
+  const rowsHtml=d.rows.map(r=>{
+    if(r.t==='sep') return`<tr><td colspan="4" style="padding:0;border-top:2.5px solid #1B5E20;background:#F1F8E9;height:3px"></td></tr>`;
+    return`<tr>
+      <td class="td-mat">${r.m}</td>
+      <td class="td-pct">${fpct(r.p)}%</td>
+      <td class="td-kg">${fk(r.p*batch)}</td><td class="td-pct" style="color:var(--ac2,#388E3C)">${solidCell(r,k)}</td>
+    </tr>`;
+  }).join('');
+
+  const warn=Math.abs(sumPct-1)>0.005?`<div class="warn-bar"><svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Total ${(sumPct*100).toFixed(2)}% — expected 100%</div>`:'';
+
+  tbl.innerHTML=`<div class="mat-list">
+    <table class="mat-table">
+      <thead><tr>
+        <th class="th-mat">Material</th>
+        <th class="th-pct">Blend %</th>
+        <th class="th-kg">Batch kg</th><th class="th-pct">Solid %</th>
+      </tr></thead>
+      <tbody>${rowsHtml}</tbody>
+      <tfoot><tr class="tr-tot">
+        <td class="td-mat" style="font-weight:700;color:#1B5E20">Total</td>
+        <td class="td-pct" style="color:#388E3C;font-weight:700">${(sumPct*100).toFixed(2)}%</td>
+        <td class="td-kg" style="color:#1B5E20;font-size:15px;font-weight:700">${fk(totalKg)}</td><td class="td-pct" style="color:var(--ac,#1B5E20);font-weight:700">${(sheetSolid(k)*100).toFixed(2)}%</td>
+      </tr></tfoot>
+    </table>${warn}
+  </div>`;
+  updateTopup(k);
+}
+
+
+const isConc=k=>/^(cy|mg|ye)[12]$/.test(k);
+const isAct=k=>k===activeSheet||(activeSheet==='white'&&(k==='wh1'||k==='wh2'))||(isConc(activeSheet)&&k===activeSheet.slice(0,2)+'2');
+function solvKey(n){
+  n=String(n).toUpperCase();
+  if(/^(EA|ETHYL)/.test(n)) return 'EA';
+  if(/^TOL/.test(n)) return 'TOL';
+  if(/^MIBK/.test(n)) return 'MIBK';
+  if(/^MEK/.test(n)) return 'MEK';
+  if(/^IPA/.test(n)) return 'IPA';
+  if(/^NBA/.test(n)) return 'NBA';
+  return n;
+}
+// solvents (kg) contained in `batch` kg of sheet k, incl. premix ingredients
+function solventMap(k,batch,depth){
+  depth=depth||0;
+  const out={};
+  if(depth>5||!state[k]) return out;
+  const sum=state[k].rows.reduce((a,r)=>a+(r.t==='sep'?0:r.p),0)||1;
+  state[k].rows.forEach(r=>{
+    if(r.t==='sep') return;
+    const kg=r.p/sum*batch;
+    const pmk=r.src||PREMIX_ALIAS[String(r.m).trim().toUpperCase()];
+    if(pmk&&state[pmk]&&pmk!==k){
+      const sub=solventMap(pmk,kg,depth+1);
+      Object.keys(sub).forEach(x=>out[x]=(out[x]||0)+sub[x]);
+    }else if(r.t==='solvent'){
+      const x=solvKey(r.m); out[x]=(out[x]||0)+kg;
+    }
+  });
+  return out;
+}
+function topupCalc(k,pct){
+  const batch=batches[k]||0;
+  const sm=solventMap(k,batch);
+  const tot=Object.values(sm).reduce((a,b)=>a+b,0);
+  const total=Math.round(pct/100*batch*1000)/1000;
+  const names=Object.keys(sm).sort((a,b)=>sm[b]-sm[a]);
+  const res={};let used=0;
+  names.forEach(n=>{res[n]=tot>0?Math.round(total*sm[n]/tot*1000)/1000:0;used+=res[n];});
+  if(names.length){res[names[0]]=Math.round((res[names[0]]+total-used)*1000)/1000;}
+  return {names,res,total,share:n=>tot>0?sm[n]/tot:0};
+}
+function parseLoss(str){
+  const a=String(str).split(/[\s,;]+/).map(x=>parseFloat(x)).filter(x=>!isNaN(x)&&x>=0);
+  return a.length?a.slice(0,4):[2];
+}
+
+let pigPct={};
+try{pigPct=JSON.parse(localStorage.getItem('inkki_pigpct')||'{}')||{};}catch(e){}
+const savePig=()=>{try{localStorage.setItem('inkki_pigpct',JSON.stringify(pigPct));}catch(e){}};
+function pigFrac1(s1){
+  const d=state[s1];let sum=0,pg=0;
+  d.rows.forEach(r=>{if(r.t==='sep')return;sum+=r.p;if(r.t==='pigment'&&!r.src)pg+=r.p;});
+  return sum>0?pg/sum:0;
+}
+function curPig(s2){
+  const s1=s2.slice(0,2)+'1';const c=state[s2].rows.find(r=>r.src===s1);
+  const sum=state[s2].rows.reduce((a,r)=>a+(r.t==='sep'?0:r.p),0)||1;
+  return c?c.p/sum*pigFrac1(s1):0;
+}
+// Pigment % in final ink: recipe is interpolated between two known recipes (8% handwritten, 6% paper)
+const PIG_A8={CONC:44.45/100,'Vinyl med.':0.09,EVAMED:0.20,ARSR200D:0.003,ANTISATIC:0.002,DEFORM:0.002,MIBK:0.04,MEK:0.025,EA:0.16,TOL:0.0335};
+const PIG_A6={CONC:6.670/20,'Vinyl med.':2.560/20,EVAMED:4/20,ARSR200D:0.06/20,ANTISATIC:0.04/20,DEFORM:0.04/20,MIBK:0.8/20,MEK:0.5/20,EA:4.33/20,TOL:1.0/20};
+function applyPig(s2,x){
+  const s1=s2.slice(0,2)+'1';const rows=state[s2].rows;
+  const c=rows.find(r=>r.src===s1);const pf=pigFrac1(s1);
+  if(!c||pf<=0||!(x>0)) return false;
+  const find=n=>n==='CONC'?c:rows.find(r=>r.m===n&&!r.src)||rows.find(r=>r.m===n);
+  const keys=Object.keys(PIG_A8);
+  const map={};
+  for(const k of keys){const r=find(k);if(!r){map[k]=null;break;}map[k]=r;}
+  const complete=keys.every(k=>map[k]);
+  if(complete&&rows.filter(r=>r.t!=='sep').length===keys.length){
+    const t=(x-0.06)/0.02;
+    const np={};let sum=0;
+    keys.forEach(k=>{np[k]=PIG_A6[k]+t*(PIG_A8[k]-PIG_A6[k]);sum+=np[k];});
+    if(keys.some(k=>np[k]<-1e-9)||Math.abs(sum-1)>0.002) return false;
+    keys.forEach(k=>{map[k].p=Math.max(0,np[k]);});
+    return true;
+  }
+  // fallback: scale concentrate, solvents balance
+  const newC=x/pf;
+  const solv=rows.filter(r=>r.t==='solvent'&&!r.src);
+  const solvSum=solv.reduce((a,r)=>a+r.p,0);
+  const others=rows.reduce((a,r)=>a+((r.t==='sep'||r===c||solv.includes(r))?0:r.p),0);
+  const room=1-others-newC;
+  if(room<0||solvSum<=0) return false;
+  c.p=newC; solv.forEach(r=>{r.p=r.p/solvSum*room;});
+  return true;
+}
+function applyAllPig(){Object.keys(pigPct).forEach(k=>{if(state[k]&&!applyPig(k,pigPct[k]/100))delete pigPct[k];});}
+
+
+let resPct={};
+try{resPct=JSON.parse(localStorage.getItem('inkki_respct')||'{}')||{};}catch(e){}
+const saveRes=()=>{try{localStorage.setItem('inkki_respct',JSON.stringify(resPct));}catch(e){}};
+const MEDIUMS={vinyl:'VINYL',eva:'EVA'};
+function applyRes(k,x){
+  const rows=state[k].rows;const r0=rows.find(r=>r.t==='resin'&&!r.src);
+  if(!r0||!(x>0)||x>=1) return false;
+  const solv=rows.filter(r=>r.t==='solvent'&&!r.src);
+  const sSum=solv.reduce((a,r)=>a+r.p,0);
+  const others=rows.reduce((a,r)=>a+((r.t==='sep'||r===r0||solv.includes(r))?0:r.p),0);
+  const room=1-others-x;
+  if(room<0||sSum<=0) return false;
+  r0.p=x; solv.forEach(r=>{r.p=r.p/sSum*room;});
+  return true;
+}
+function applyAllRes(){Object.keys(resPct).forEach(k=>{if(state[k]&&!applyRes(k,resPct[k]/100))delete resPct[k];});}
+
+
+function topupHtml(k){
+  const batch=batches[k]||0;
+  const ps=parseLoss(lossStr[k]);
+  const cs=ps.map(p=>topupCalc(k,p));
+  const names=cs[0].names;
+  const th=ps.map(p=>`<th class="th-kg">${p}%</th>`).join('');
+  const trs=names.map(n=>`<tr><td class="td-mat">${n}</td><td class="td-grade">${(cs[0].share(n)*100).toFixed(1)}%</td>${cs.map(c=>`<td class="td-kg">${fk(c.res[n])}</td>`).join('')}</tr>`).join('');
+  const tf=(lbl,fn,st)=>`<tr class="tr-tot"><td class="td-mat" style="font-weight:700">${lbl}</td><td></td>${cs.map(c=>`<td class="td-kg" style="${st||''}">${fn(c)}</td>`).join('')}</tr>`;
+  return `<div class="topup-theme"><div style="font-size:13px;font-weight:700;color:#E65100;text-transform:uppercase;letter-spacing:.05em;padding:0 2px 8px;display:flex;align-items:center;gap:6px">⚗ Solvent top-up (stirring loss)</div>
+    <div class="mat-list" style="margin-top:6px"><table class="mat-table"><thead><tr><th class="th-mat">Solvent</th><th class="th-grade">Share</th>${th}</tr></thead><tbody>${trs}</tbody>
+    <tfoot>${tf('Total top-up',c=>fk(c.total),'font-weight:700;color:var(--ac,#1B5E20)')}${tf('After mixing',c=>fk(batch-c.total))}${tf('Final batch',c=>fk(batch),'font-weight:700;color:var(--ac,#1B5E20)')}</tfoot></table></div></div>`;
+}
+function updateTopup(k){const el=document.getElementById('tu-'+k);if(el)el.innerHTML=topupHtml(k);}
+
+function updateConc(s){
+  const el=document.getElementById('ct-'+s); if(!el) return;
+  const batch=batches[s]||0, d=state[s];
+  let sum=0; d.rows.forEach(r=>{if(r.t!=='sep')sum+=r.p});
+  const rows=d.rows.map(r=>`<tr><td class="td-mat" style="white-space:normal;overflow:visible">${r.m}${r.src?' <span style="font-size:13px;font-weight:700;color:var(--ac2,#388E3C)">▸ premix</span>':''}</td><td class="td-pct">${fpct(r.p)}%</td><td class="td-kg">${fk(r.p*batch)}</td><td class="td-pct" style="color:var(--ac2,#388E3C)">${solidCell(r,s)}</td></tr>`).join('');
+  const warn=Math.abs(sum-1)>0.005?`<div class="warn-bar">Total ${(sum*100).toFixed(2)}% — expected 100%</div>`:'';
+  const ps=parseLoss(lossStr[s]);
+  const cs=ps.map(p=>topupCalc(s,p));
+  const names=cs[0].names;
+  const th=ps.map(p=>`<th class="th-kg">${p}%</th>`).join('');
+  const trs=names.map(n=>`<tr><td class="td-mat">${n}</td><td class="td-grade">${(cs[0].share(n)*100).toFixed(1)}%</td>${cs.map(c=>`<td class="td-kg">${fk(c.res[n])}</td>`).join('')}</tr>`).join('');
+  const tf=(lbl,fn,st)=>`<tr class="tr-tot"><td class="td-mat" style="font-weight:700;color:var(--ac,#1B5E20)">${lbl}</td><td></td>${cs.map(c=>`<td class="td-kg" style="${st||''}">${fn(c)}</td>`).join('')}</tr>`;
+  el.innerHTML=`<div class="mat-list"><table class="mat-table"><thead><tr><th class="th-mat">Material</th><th class="th-pct">Blend %</th><th class="th-kg">Batch kg</th><th class="th-pct">Solid %</th></tr></thead><tbody>${rows}</tbody>
+    <tfoot><tr class="tr-tot"><td class="td-mat" style="font-weight:700;color:var(--ac,#1B5E20)">Total</td><td class="td-pct" style="color:var(--ac2,#388E3C);font-weight:700">${(sum*100).toFixed(2)}%</td><td class="td-kg" style="color:var(--ac,#1B5E20);font-size:15px;font-weight:700">${fk(sum*batch)}</td><td class="td-pct" style="color:var(--ac,#1B5E20);font-weight:700">${(sheetSolid(s)*100).toFixed(2)}%</td></tr></tfoot></table>${warn}</div>
+    ${topupHtml(s)}`;
+}
+function renderConc(){
+  const P=activeSheet.slice(0,2), S1=P+'1', S2=P+'2';
+  const hdr=(s)=>`<div style="padding:10px 13px;margin:0 0 4px;font-size:13px;font-weight:700;color:${s.endsWith('2')?'#fff':'#1B5E20'};background:${s.endsWith('2')?'#0D47A1':'#E8F5E9'};text-transform:uppercase;letter-spacing:.05em">${state[s].step} — ${state[s].label}</div>
+    <div class="batch-row"><label class="batch-lbl">TOTAL BATCH KG</label><input type="tel" enterkeyhint="done" class="batch-inp" id="cb-${s}" value="${batches[s]}" autocomplete="off"><span class="batch-unit">kg</span></div>
+    <div class="batch-row loss-row"><label class="batch-lbl">SOLVENT LOSS %</label><input type="text" inputmode="decimal" enterkeyhint="done" class="batch-inp" id="cl-${s}" value="${lossStr[s]}" autocomplete="off" placeholder="2 or 1,2,3"><span class="batch-unit">%</span></div>
+    ${s.endsWith('2')?`<div class="batch-row"><label class="batch-lbl">PIGMENT % IN FINAL INK</label><input type="text" inputmode="decimal" enterkeyhint="done" class="batch-inp" id="cp-${s}" value="${(curPig(s)*100).toFixed(2)}" autocomplete="off"><span class="batch-unit">%</span></div><div id="cpw-${s}" style="padding:0 13px 6px;font-size:11px;color:#C62828"></div>`:''}
+    <div id="ct-${s}"></div>`;
+  document.getElementById('sheetBody').innerHTML='<div>'+hdr(S1)+'</div><div style="height:16px"></div><div class="stage-blue">'+hdr(S2)+'</div>';
+  [S1,S2].forEach(s=>{
+    updateConc(s);
+    const cp=document.getElementById('cp-'+s);
+    if(cp) cp.addEventListener('input',e=>{
+      const v=parseFloat(String(e.target.value).replace(',','.'));
+      const w=document.getElementById('cpw-'+s);
+      if(isNaN(v)||v<=0){return;}
+      if(applyPig(s,v/100)){pigPct[s]=v;savePig();if(w)w.textContent='';updateConc(s);}
+      else if(w) w.textContent='Is % par recipe 100% ma fit nathi thati — ochhu % nakho';
+    });
+    document.getElementById('cb-'+s).addEventListener('input',e=>{batches[s]=fp(e.target.value);saveBatches();updateConc(s);});
+    document.getElementById('cl-'+s).addEventListener('input',e=>{lossStr[s]=e.target.value;try{localStorage.setItem('inkki_loss',JSON.stringify(lossStr))}catch(x){}updateConc(s);});
+  });
+}
+
+function renderSheet(k){
+  if(k==='wh1'||k==='wh2') k='white';
+  if(k!=='white'){renderSheetBase(k);return;}
+  const sb=document.getElementById('sheetBody'); if(!sb) return;
+  sb.innerHTML='';
+  const blk=s=>{const two=s.endsWith('2');return `<div class="${two?'stage-blue':''}"><div style="padding:10px 13px;margin:0 0 4px;font-size:13px;font-weight:700;color:${two?'#fff':'#1B5E20'};background:${two?'#0D47A1':'#E8F5E9'};text-transform:uppercase;letter-spacing:.05em">${state[s].step} — ${state[s].label}</div>
+    <div class="batch-row"><label class="batch-lbl">TOTAL BATCH KG</label><input type="tel" enterkeyhint="done" class="batch-inp" id="cb-${s}" value="${batches[s]}" autocomplete="off"><span class="batch-unit">kg</span></div>
+    <div class="batch-row loss-row"><label class="batch-lbl">SOLVENT LOSS %</label><input type="text" inputmode="decimal" enterkeyhint="done" class="batch-inp" id="cl-${s}" value="${lossStr[s]}" autocomplete="off" placeholder="2 or 1,2,3"><span class="batch-unit">%</span></div>
+    <div id="ct-${s}"></div></div><div style="height:16px"></div>`;};
+  const html=blk('wh1')+blk('wh2');
+  sb.insertAdjacentHTML('afterbegin',html);
+  ['wh1','wh2'].forEach(s=>{
+    updateConc(s);
+    document.getElementById('cb-'+s).addEventListener('input',e=>{batches[s]=fp(e.target.value);saveBatches();updateConc(s);});
+    document.getElementById('cl-'+s).addEventListener('input',e=>{lossStr[s]=e.target.value;try{localStorage.setItem('inkki_loss',JSON.stringify(lossStr))}catch(x){}updateConc(s);});
+  });
+}
+
+function renderSheetBase(k){
+  if(isConc(k)){if(!isConc(activeSheet)||activeSheet.slice(0,2)!==k.slice(0,2))activeSheet=k.slice(0,2)+'1';renderConc();return;}
+  const d=state[k];
+  const batch=batches[k]||0;
+  const tots={solvent:0,resin:0,pigment:0,additive:0};
+  let sumPct=0;
+  d.rows.forEach(r=>{if(r.t!=='sep'){tots[r.t]=(tots[r.t]||0)+r.p;sumPct+=r.p;}});
+  const totalKg=sumPct*batch;
+  const activeT=TYPES.filter(t=>tots[t]>0);
+
+  const kpisHtml='';
+
+  const barHtml='';
+
+  const rowsHtml=d.rows.map(r=>{
+    if(r.t==='sep') return`<tr><td colspan="3" style="padding:0;border-top:2.5px solid #1B5E20;background:#F1F8E9;height:3px"></td></tr>`;
+    return`<tr>
+      <td class="td-mat">${r.m}</td>
+      <td class="td-pct">${fpct(r.p)}%</td>
+      <td class="td-kg">${fk(r.p*batch)}</td>
+    </tr>`;
+  }).join('');
+
+  const warnHtml=Math.abs(sumPct-1)>0.005
+    ?`<div class="warn-bar"><svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Total ${(sumPct*100).toFixed(2)}% — expected 100%</div>`
+    :'';
+
+  const vmRows=[
+    {m:'VINYL',g:'TEGS',t:'resin',p:0.25},
+    {m:'ETHYLE ACETATE',g:'SOLVNET',t:'solvent',p:0.335},
+    {m:'TOLUENE',g:'SOLVNET',t:'solvent',p:0.215},
+    {m:'MIBK',g:'SOLVNET',t:'solvent',p:0.12},
+    {m:'MEK',g:'SOLVENT',t:'solvent',p:0.08},
+  ];
+  const vmBatch=160;
+  const vmSum=vmRows.reduce((a,r)=>a+r.p,0);
+  const vmKg=vmSum*vmBatch;
+  const vinylMiddemHtml= k!=='middem' ? '' : `
+    <div style="margin-top:14px">
+      <div style="font-size:12px;font-weight:700;color:#1B5E20;text-transform:uppercase;letter-spacing:.06em;padding:10px 13px;background:#F1F8E9;border-radius:14px 14px 0 0;border:.5px solid rgba(0,0,0,.08);border-bottom:none;display:flex;align-items:center;justify-content:center;gap:6px;text-align:center">
+        <svg viewBox="0 0 24 24" style="width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+        Vinyl middem — batch ${vmBatch} kg
+      </div>
+      <div class="mat-list" style="border-radius:0 0 14px 14px">
+        <table class="mat-table">
+          <thead><tr>
+            <th class="th-mat">Material</th>
+            <th class="th-pct">%</th>
+            <th class="th-kg">Batch kg</th>
+          </tr></thead>
+          <tbody>${vmRows.map(r=>`<tr>
+            <td class="td-mat">${r.m}</td>
+            <td class="td-pct">${fpct(r.p)}%</td>
+            <td class="td-kg">${fk(r.p*vmBatch)}</td>
+          </tr>`).join('')}</tbody>
+          <tfoot><tr class="tr-tot">
+            <td class="td-mat" style="font-weight:700;color:#1B5E20">Total</td>
+            <td class="td-pct" style="color:#388E3C;font-weight:700">${(vmSum*100).toFixed(2)}%</td>
+            <td class="td-kg" style="color:#1B5E20;font-size:15px;font-weight:700">${fk(vmKg)}</td>
+          </tr></tfoot>
+        </table>
+      </div>
+    </div>`;
+
+  document.getElementById('sheetBody').innerHTML=`
+    <div style="padding:12px 13px 4px;font-size:13px;font-weight:700;color:#1B5E20;text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:6px">
+      <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+      ${d.label}${d.step?' — '+d.step:''}
+    </div>
+    <div class="batch-row">
+      <label class="batch-lbl">
+        <svg viewBox="0 0 24 24"><path d="M12 3v1m0 16v1M4.22 4.22l.7.7m12.16 12.16l.7.7M3 12h1m16 0h1M4.92 19.08l.7-.7M18.36 5.64l.7-.7"/><circle cx="12" cy="12" r="4"/></svg>
+        TOTAL BATCH KG
+      </label>
+      <input type="tel" enterkeyhint="done" class="batch-inp" id="bi-${k}" value="${batch}" autocomplete="off">
+      <span class="batch-unit">kg</span>
+    </div>
+    ${MEDIUMS[k]?`<div class="batch-row"><label class="batch-lbl">${MEDIUMS[k]} RESIN %</label><input type="text" inputmode="decimal" enterkeyhint="done" class="batch-inp" id="rp-${k}" value="${(state[k].rows.find(r=>r.t==='resin').p*100).toFixed(2)}" autocomplete="off"><span class="batch-unit">%</span></div><div id="rpw-${k}" style="padding:0 13px 6px;font-size:11px;color:#C62828"></div>`:''}
+    <div id="sheet-table-${k}"></div>
+    ${(MEDIUMS[k]||k==='middem'||k==='white')?`<div class="batch-row loss-row" style="margin-top:12px"><label class="batch-lbl">SOLVENT LOSS %</label><input type="text" inputmode="decimal" enterkeyhint="done" class="batch-inp" id="cl-${k}" value="${lossStr[k]}" autocomplete="off" placeholder="2 or 1,2,3"><span class="batch-unit">%</span></div><div id="tu-${k}"></div>`:''}
+    ${vinylMiddemHtml}`;
+
+  updateSheetTable(k);
+
+  const cl=document.getElementById('cl-'+k);
+  if(cl) cl.addEventListener('input',e=>{lossStr[k]=e.target.value;try{localStorage.setItem('inkki_loss',JSON.stringify(lossStr))}catch(x){}updateTopup(k);});
+  const rp=document.getElementById('rp-'+k);
+  if(rp) rp.addEventListener('input',e=>{
+    const v=parseFloat(String(e.target.value).replace(',','.'));
+    const w=document.getElementById('rpw-'+k);
+    if(isNaN(v)||v<=0) return;
+    if(applyRes(k,v/100)){resPct[k]=v;saveRes();if(w)w.textContent='';updateSheetTable(k);}
+    else if(w) w.textContent='Aa % recipe ma fit nathi thatu — ochhu % nakho';
+  });
+  document.getElementById('bi-'+k).addEventListener('input',e=>{
+    batches[k]=fp(e.target.value);saveBatches();
+    updateSheetTable(k);
+  });
+}
+
+document.getElementById('stabs').addEventListener('click',e=>{
+  const btn=e.target.closest('.stab');
+  if(!btn)return;
+  activeSheet=btn.dataset.k;
+  document.querySelectorAll('#stabs .stab').forEach(b=>b.classList.toggle('on',b===btn));
+  renderSheet(activeSheet);
+});
+
+document.getElementById('polytabs').addEventListener('click',e=>{
+  const btn=e.target.closest('.stab');
+  if(!btn)return;
+  activePolySheet=btn.dataset.k;
+  document.querySelectorAll('#polytabs .stab').forEach(b=>b.classList.toggle('on',b===btn));
+  renderPolySheet(activePolySheet);
+});
+
+function renderPolySheet(k){
+  const d=polyState[k];
+  const batch=polyBatches[k]||0;
+  let sumPct=0;
+  d.rows.forEach(r=>{if(r.t!=='sep') sumPct+=r.p});
+  const totalKg=sumPct*batch;
+
+  const rowsHtml=d.rows.map(r=>{
+    if(r.t==='sep') return`<tr><td colspan="3" style="padding:0;border-top:2.5px solid var(--ac,#1B5E20);background:var(--acbg,#F1F8E9);height:3px"></td></tr>`;
+    return`<tr>
+      <td class="td-mat">${r.m}</td>
+      <td class="td-pct">${fpct(r.p)}%</td>
+      <td class="td-kg">${fk(r.p*batch)}</td>
+    </tr>`;
+  }).join('');
+
+  const warn=Math.abs(sumPct-1)>0.005?`<div class="warn-bar"><svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Total ${(sumPct*100).toFixed(2)}% — expected 100%</div>`:'';
+
+  document.getElementById('polySheetBody').innerHTML=`
+    <div style="padding:12px 13px 4px;font-size:13px;font-weight:700;color:var(--ac,#1B5E20);text-transform:uppercase;letter-spacing:.05em;display:flex;align-items:center;gap:6px">
+      <svg viewBox="0 0 24 24" style="width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+      ${d.label}
+    </div>
+    <div class="batch-row">
+      <label class="batch-lbl">
+        <svg viewBox="0 0 24 24"><path d="M12 3v1m0 16v1M4.22 4.22l.7.7m12.16 12.16l.7.7M3 12h1m16 0h1M4.92 19.08l.7-.7M18.36 5.64l.7-.7"/><circle cx="12" cy="12" r="4"/></svg>
+        TOTAL BATCH KG
+      </label>
+      <input type="tel" enterkeyhint="done" class="batch-inp" id="pbi-${k}" value="${batch}" autocomplete="off">
+      <span class="batch-unit">kg</span>
+    </div>
+    <div id="poly-table-${k}"></div>`;
+
+  updatePolyTable(k);
+  document.getElementById('pbi-'+k).addEventListener('input',e=>{polyBatches[k]=fp(e.target.value);saveBatches();updatePolyTable(k)});
+}
+
+function updatePolyTable(k){
+  const tbl=document.getElementById('poly-table-'+k);
+  if(!tbl) return;
+  const d=polyState[k];
+  const batch=polyBatches[k]||0;
+  let sumPct=0;
+  d.rows.forEach(r=>{if(r.t!=='sep') sumPct+=r.p});
+  const totalKg=sumPct*batch;
+  const rowsHtml=d.rows.map(r=>{
+    if(r.t==='sep') return`<tr><td colspan="4" style="padding:0;border-top:2.5px solid var(--ac,#1B5E20);background:var(--acbg,#F1F8E9);height:3px"></td></tr>`;
+    return`<tr>
+      <td class="td-mat">${r.m}</td>
+      <td class="td-pct">${fpct(r.p)}%</td>
+      <td class="td-kg">${fk(r.p*batch)}</td><td class="td-pct" style="color:var(--ac2,#388E3C)">${solidCell(r,k)}</td>
+    </tr>`;
+  }).join('');
+  const warn=Math.abs(sumPct-1)>0.005?`<div class="warn-bar"><svg viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> Total ${(sumPct*100).toFixed(2)}%</div>`:'';
+  tbl.innerHTML=`<div class="mat-list">
+    <table class="mat-table">
+      <thead><tr>
+        <th class="th-mat">Material</th>
+        <th class="th-pct">Blend %</th>
+        <th class="th-kg">Batch kg</th><th class="th-pct">Solid %</th>
+      </tr></thead>
+      <tbody>${rowsHtml}</tbody>
+      <tfoot><tr class="tr-tot">
+        <td class="td-mat" style="font-weight:700;color:var(--ac,#1B5E20)">Total</td>
+        <td class="td-pct" style="color:var(--ac2,#388E3C);font-weight:700">${(sumPct*100).toFixed(2)}%</td>
+        <td class="td-kg" style="color:var(--ac,#1B5E20);font-size:15px;font-weight:700">${fk(totalKg)}</td><td class="td-pct" style="color:var(--ac,#1B5E20);font-weight:700">${(sheetSolid(k)*100).toFixed(2)}%</td>
+      </tr></tfoot>
+    </table>${warn}
+  </div>`;
+}
+
+document.querySelectorAll('.bni').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.bni').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    const lbl=b.getAttribute('aria-label');
+    document.getElementById('pgHome').style.display=(lbl==='PET INK')?'':'none';
+    document.getElementById('pgCosting').style.display=(lbl==='Costing')?'':'none';
+    if(lbl==='Costing') buildCosting();
+    document.getElementById('bottomnav').classList.toggle('poly',lbl==='POLY INK');
+    document.querySelector('.topbar').classList.toggle('poly',lbl==='POLY INK');
+    document.getElementById('pgSettings').style.display=(lbl==='Settings')?'':'none';
+    document.getElementById('pgPoly').style.display=(lbl==='POLY INK')?'':'none';
+    document.getElementById('pgMaterials').style.display=(lbl==='Material List')?'':'none';
+    if(lbl==='POLY INK') renderPolySheet(activePolySheet);
+    if(lbl==='Material List') buildMatMaster();
+    if(lbl==='Settings'){
+      const body=document.getElementById('petMaster');
+      const chev=document.getElementById('petChev');
+      if(!body.classList.contains('open')){
+        body.classList.add('open');
+        chev.classList.add('open');
+      }
+      buildMaster();
+      loadGhConfigUI();
+    }
+  });
+});
+
+function buildMaterialList(){
+  // Collect unique materials from all sheets
+  const allMats={};
+  const allSheets=[
+    ...KEYS.map(k=>({src:'PET INK',sheet:ORIG[k].label,...ORIG[k]})),
+    ...POLY_KEYS.map(k=>({src:'POLY INK',sheet:POLY_ORIG[k].label,...POLY_ORIG[k]}))
+  ];
+  allSheets.forEach(s=>{
+    s.rows.forEach(r=>{
+      if(r.t==='sep') return;
+      const key=r.m.trim().toUpperCase();
+      if(!allMats[key]) allMats[key]={m:r.m,g:r.g,sheets:[]};
+      if(!allMats[key].sheets.includes(s.sheet)) allMats[key].sheets.push(s.sheet);
+    });
+  });
+  const sorted=Object.values(allMats).sort((a,b)=>a.m.localeCompare(b.m));
+  document.getElementById('matListBody').innerHTML=`
+    <table class="mat-table" style="width:100%">
+      <thead><tr>
+        <th class="th-mat">Material</th>
+        <th style="text-align:left;padding:9px 10px;font-size:11px;font-weight:700;color:#33691E;text-transform:uppercase;letter-spacing:.04em;background:#F1F8E9">Used in</th>
+      </tr></thead>
+      <tbody>${sorted.map(m=>`<tr>
+        <td class="td-mat">${m.m}</td>
+        <td style="padding:11px 10px;font-size:11px;color:#555;border-top:1px solid rgba(0,0,0,.15)">${m.sheets.join(', ')}</td>
+      </tr>`).join('')}
+      </tbody>
+    </table>`;
+}
+
+// GitHub sync
+function saveGhConfig(){
+  const token=document.getElementById('ghToken').value.trim();
+  const user=document.getElementById('ghUser').value.trim();
+  const repo=document.getElementById('ghRepo').value.trim();
+  if(!token||!user||!repo){showToast('Fill all fields');return;}
+  try{
+    localStorage.setItem('gh_token',token);
+    localStorage.setItem('gh_user',user);
+    localStorage.setItem('gh_repo',repo);
+  }catch(e){}
+  showToast('Config saved!');
+  document.getElementById('ghStatus').textContent='Config saved ✓ — tap Sync now to upload';
+}
+
+async function syncToGitHub(){
+  const token=localStorage.getItem('gh_token')||'';
+  const user=localStorage.getItem('gh_user')||'';
+  const repo=localStorage.getItem('gh_repo')||'';
+  if(!token||!user||!repo){showToast('Setup GitHub config first');return;}
+  const status=document.getElementById('ghStatus');
+  status.textContent='Syncing...';
+  status.style.color='#388E3C';
+  const content=btoa(unescape(encodeURIComponent(JSON.stringify(matMasterList,null,2))));
+  const filePath='inkki_materials.json';
+  const apiUrl=`https://api.github.com/repos/${user}/${repo}/contents/${filePath}`;
+  try{
+    // Check if file exists to get SHA
+    let sha='';
+    const check=await fetch(apiUrl,{headers:{'Authorization':'token '+token,'Accept':'application/vnd.github.v3+json'}});
+    if(check.ok){const d=await check.json();sha=d.sha||'';}
+    // Push file
+    const body={message:'Auto sync: InkKI material data '+new Date().toISOString().slice(0,16),content,committer:{name:'InkKI App',email:'inkki@app.com'}};
+    if(sha) body.sha=sha;
+    const res=await fetch(apiUrl,{method:'PUT',headers:{'Authorization':'token '+token,'Accept':'application/vnd.github.v3+json','Content-Type':'application/json'},body:JSON.stringify(body)});
+    if(res.ok){
+      status.textContent='✓ Synced to GitHub! '+new Date().toLocaleTimeString();
+      status.style.color='#1B5E20';
+      showToast('Synced to GitHub!');
+    } else {
+      const err=await res.json();
+      status.textContent='Error: '+(err.message||res.status);
+      status.style.color='#C62828';
+    }
+  }catch(e){
+    status.textContent='Network error: '+e.message;
+    status.style.color='#C62828';
+  }
+}
+
+async function loadFromGitHub(){
+  const token=localStorage.getItem('gh_token')||'';
+  const user=localStorage.getItem('gh_user')||'';
+  const repo=localStorage.getItem('gh_repo')||'';
+  if(!token||!user||!repo) return;
+  try{
+    const res=await fetch(`https://api.github.com/repos/${user}/${repo}/contents/inkki_materials.json`,{headers:{'Authorization':'token '+token,'Accept':'application/vnd.github.v3+json'}});
+    if(!res.ok) return;
+    const d=await res.json();
+    const data=JSON.parse(decodeURIComponent(escape(atob(d.content))));
+    if(Array.isArray(data)&&data.length>0){
+      matMasterList=data;
+      localStorage.setItem('inkki_matmaster',JSON.stringify(matMasterList));
+    }
+  }catch(e){}
+}
+
+function loadGhConfigUI(){
+  try{
+    const t=localStorage.getItem('gh_token')||'';
+    const u=localStorage.getItem('gh_user')||'';
+    const r=localStorage.getItem('gh_repo')||'';
+    if(document.getElementById('ghToken')) document.getElementById('ghToken').value=t;
+    if(document.getElementById('ghUser')) document.getElementById('ghUser').value=u;
+    if(document.getElementById('ghRepo')) document.getElementById('ghRepo').value=r;
+    if(t&&u&&r&&document.getElementById('ghStatus'))
+      document.getElementById('ghStatus').textContent='Config loaded — ready to sync';
+  }catch(e){}
+}
+let matMasterList = JSON.parse(localStorage.getItem('inkki_matmaster') || '[]');
+let _matFilter='all';
+
+function exportMaterials(){
+  if(matMasterList.length===0){showToast('No materials to export');return;}
+  if(typeof XLSX==='undefined'){showToast('Excel library loading...');return;}
+
+  const wsData=[
+    ['TYPE','COMPANY NAME','COMPANY CODE','USED IN','NOTE'],
+    ...matMasterList.map(m=>[
+      (m.type||'').toUpperCase(),
+      m.company||'',
+      m.compCode||'',
+      m.used||'',
+      m.note||''
+    ])
+  ];
+
+  const ws=XLSX.utils.aoa_to_sheet(wsData);
+
+  // Column widths
+  ws['!cols']=[{wch:14},{wch:24},{wch:20},{wch:18},{wch:28}];
+
+  // Header style (row 0)
+  const headerRange=XLSX.utils.decode_range(ws['!ref']);
+  for(let c=headerRange.s.c;c<=headerRange.e.c;c++){
+    const cell=XLSX.utils.encode_cell({r:0,c});
+    if(ws[cell]){
+      ws[cell].s={
+        font:{bold:true,color:{rgb:'FFFFFF'}},
+        fill:{fgColor:{rgb:'1B5E20'}},
+        alignment:{horizontal:'center'}
+      };
+    }
+  }
+
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,ws,'Materials');
+
+  const date=new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb,`InkKI_Materials_${date}.xlsx`);
+  showToast('Exported '+matMasterList.length+' materials to Excel');
+}
+
+function importMaterials(e){
+  const file=e.target.files[0];
+  if(!file) return;
+  const ext=file.name.split('.').pop().toLowerCase();
+
+  if(ext==='json'){
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      try{
+        const data=JSON.parse(ev.target.result);
+        if(!Array.isArray(data)) throw new Error('Invalid');
+        const newItems=data.filter(d=>d.type);
+        matMasterList=[...matMasterList,...newItems];
+        try{localStorage.setItem('inkki_matmaster',JSON.stringify(matMasterList));}catch(err){}
+        buildMatMaster();
+        showToast('Imported '+newItems.length+' materials');
+      }catch(err){showToast('Import failed');}
+    };
+    reader.readAsText(file);
+
+  } else if(['xlsx','xls','csv'].includes(ext)){
+    if(typeof XLSX==='undefined'){showToast('Loading Excel library...');return;}
+    const reader=new FileReader();
+    reader.onload=ev=>{
+      try{
+        const wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+        if(rows.length<2){showToast('Excel empty');return;}
+
+        // Show column mapping preview
+        showExcelPreview(rows);
+      }catch(err){showToast('Excel read failed: '+err.message);}
+    };
+    reader.readAsArrayBuffer(file);
+  }
+  e.target.value='';
+}
+
+let _excelRows=[];
+function showExcelPreview(rows){
+  _excelRows=rows;
+  const headers=rows[0].map((h,i)=>({h:String(h||'Col '+(i+1)),i}));
+  const sample=rows.slice(1,4);
+
+  const colOpts=headers.map(h=>`<option value="${h.i}">${h.h}</option>`).join('');
+  const noneOpt='<option value="-1">— skip —</option>';
+
+  const existing=document.getElementById('excelMapOverlay');
+  if(existing) existing.remove();
+
+  const ov=document.createElement('div');
+  ov.id='excelMapOverlay';
+  ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.6);z-index:9999;overflow-y:auto;display:flex;align-items:flex-start;justify-content:center;padding:20px';
+
+  const previewRows=sample.map(r=>`<tr>${headers.map(h=>`<td style="padding:5px 8px;font-size:11px;border-bottom:.5px solid rgba(0,0,0,.08);color:#555;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r[h.i]||''}</td>`).join('')}</tr>`).join('');
+
+  ov.innerHTML=`
+    <div style="background:#fff;border-radius:20px;width:100%;max-width:420px;overflow:hidden;margin-top:10px">
+      <div style="background:#E8F5E9;padding:14px 16px;border-bottom:.5px solid rgba(0,0,0,.08)">
+        <div style="font-size:15px;font-weight:700;color:#1B5E20;display:flex;align-items:center;gap:8px">
+          <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18"/></svg>
+          Excel import — columns map કરો
+        </div>
+        <div style="font-size:12px;color:#388E3C;margin-top:2px">${rows.length-1} rows મળ્યા</div>
+      </div>
+      <div style="padding:14px 16px">
+        <div style="font-size:11px;font-weight:700;color:#555;margin-bottom:6px;text-transform:uppercase">Preview</div>
+        <div style="overflow-x:auto;margin-bottom:14px">
+          <table style="border-collapse:collapse;min-width:100%">
+            <thead><tr>${headers.map(h=>`<th style="padding:5px 8px;font-size:11px;font-weight:700;color:#1B5E20;text-align:left;border-bottom:1.5px solid #A5D6A7;white-space:nowrap">${h.h}</th>`).join('')}</tr></thead>
+            <tbody>${previewRows}</tbody>
+          </table>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:10px">
+          ${[
+            {id:'mapType',label:'TYPE'},
+            {id:'mapCompany',label:'COMPANY NAME'},
+            {id:'mapCode',label:'COMPANY CODE'},
+            {id:'mapUsed',label:'USED IN'},
+            {id:'mapNote',label:'NOTE'},
+          ].map(f=>`<div style="display:flex;align-items:center;gap:8px">
+            <span style="font-size:12px;font-weight:600;color:#333;width:110px;flex-shrink:0">${f.label}</span>
+            <select id="${f.id}" style="flex:1;padding:8px 10px;border-radius:8px;border:1.5px solid #ddd;font-size:12px;background:#fafafa">
+              ${noneOpt}${colOpts}
+            </select>
+          </div>`).join('')}
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;padding:12px 16px 16px">
+        <button onclick="document.getElementById('excelMapOverlay').remove()" style="flex:1;height:46px;border-radius:12px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:14px;font-weight:600;cursor:pointer">Cancel</button>
+        <button onclick="processExcelImport()" style="flex:1;height:46px;border-radius:12px;border:none;background:#1B5E20;color:#fff;font-size:14px;font-weight:700;cursor:pointer">Import</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+}
+
+function processExcelImport(){
+  const rows=_excelRows;
+  const get=id=>{const el=document.getElementById(id);return el?parseInt(el.value):-1;};
+  const mapType=get('mapType');
+  const mapCo=get('mapCompany');
+  const mapCode=get('mapCode');
+  const mapUsed=get('mapUsed');
+  const mapNote=get('mapNote');
+  const typeMap={'s':'solvent','solvent':'solvent','r':'resin','resin':'resin','p':'pigment','pigment':'pigment','a':'additive','additive':'additive'};
+  let added=0;
+  rows.slice(1).forEach(row=>{
+    if(!row.some(c=>c)) return;
+    const rawType=mapType>=0?String(row[mapType]||'').toLowerCase().trim():'';
+    const type=typeMap[rawType]||rawType||'additive';
+    const company=mapCo>=0?String(row[mapCo]||'').trim():'';
+    const compCode=mapCode>=0?String(row[mapCode]||'').trim().toUpperCase():'';
+    const used=mapUsed>=0?String(row[mapUsed]||'').trim():'';
+    const note=mapNote>=0?String(row[mapNote]||'').trim():'';
+    if(!type&&!company&&!compCode) return;
+    matMasterList.push({type,company,compCode,used,note});
+    added++;
+  });
+  try{localStorage.setItem('inkki_matmaster',JSON.stringify(matMasterList));}catch(e){}
+  document.getElementById('excelMapOverlay').remove();
+  buildMatMaster();
+  showToast('✓ '+added+' materials imported');
+  if(localStorage.getItem('gh_token')) syncToGitHub();
+}
+
+function setMatFilter(t){_matFilter=t;buildMatMaster();}
+function setCompFilter(c){const b=document.getElementById('matMasterBody');if(b)b._filterComp=c;buildMatMaster();}
+
+
+let matPrices={};
+try{matPrices=JSON.parse(localStorage.getItem('inkki_prices')||'{}')||{};}catch(e){}
+let priceDraft={...matPrices};
+let priceEdit=Object.keys(matPrices).length===0&&Object.keys(JSON.parse(localStorage.getItem('inkki_solids')||'{}')).length===0;
+const INTERMEDIATE=['CYAN-VAEVA-C','YELLOW-VAEVA-C','EVA MED.','VINYL MED.','VINYL MED','EVAMED','MAGENTA-VAEVA-C','VASOLAMED'];
+function collectInkMaterials(){
+  const all={};
+  const add=(sheetLabel,src,rows)=>rows.forEach(r=>{
+    if(r.t==='sep'||r.src) return;
+    let key=String(r.m).trim().toUpperCase();
+    if(INTERMEDIATE.includes(key)) return;
+    let name=r.m.trim();
+    if(r.t==='solvent'){
+      const sk=solvKey(key.replace(/ OF BATCH$/,''));
+      const full={EA:'ETHYL ACETATE',TOL:'TOLUENE',MIBK:'MIBK',MEK:'MEK',IPA:'IPA',NBA:'NBA'};
+      key=sk; name=full[sk]||sk;
+    }
+    if(!all[key]) all[key]={key,name,t:r.t,used:new Set(),defSolid:(r.t==='solvent'?0:(gradePct(r.g)??100))};
+    all[key].used.add(src);
+  });
+  KEYS.forEach(k=>add(ORIG[k].label,'PET',ORIG[k].rows));
+  POLY_KEYS.forEach(k=>add(POLY_ORIG[k].label,'POLY',POLY_ORIG[k].rows));
+  return Object.values(all).sort((a,b)=>{const o={solvent:0,pigment:1,resin:2,additive:3};const x=(o[a.t]??9)-(o[b.t]??9);return x||a.name.localeCompare(b.name);});
+}
+function buildUsedMats(){
+  const rowOf=m=>`<tr style="border-bottom:.5px solid rgba(0,0,0,.07)">
+    <td style="padding:9px 10px;font-size:13px;font-weight:600;color:#1a1a1a;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.name}</td>
+    <td style="padding:9px 10px;font-size:12px;color:#777;text-transform:capitalize">${m.t}</td>
+    <td style="padding:6px 4px;text-align:center"><input type="text" inputmode="decimal" class="solid-inp" data-key="${m.key}" value="${(priceEdit?solidDraft:matSolids)[m.key]??(m.defSolid!==null&&m.defSolid!==undefined?m.defSolid:'')}" ${priceEdit?'':'disabled'} placeholder="%" autocomplete="off" style="width:100%;font-size:14px;font-weight:700;padding:7px 4px;border-radius:8px;border:1.5px solid var(--acbd,#A5D6A7);background:${priceEdit?'#fff':'var(--acbg,#F1F8E9)'};color:var(--ac,#1B5E20);text-align:center;-webkit-appearance:none;appearance:none"></td>
+    <td style="padding:9px 4px;text-align:center">${m.t==='solvent'?'':''}${m.t!=='solvent'&&m.used.has('PET')?'<span style="font-size:9px;padding:2px 5px;border-radius:8px;background:#E8F5E9;color:#1B5E20;font-weight:700;margin:1px">PET</span>':''}${m.t!=='solvent'&&m.used.has('POLY')?'<span style="font-size:9px;padding:2px 5px;border-radius:8px;background:#EDE7F6;color:#4527A0;font-weight:700;margin:1px">POLY</span>':''}</td>
+    <td style="padding:6px 10px;text-align:right"><input type="text" inputmode="decimal" class="price-inp" data-key="${m.key}" value="${(priceEdit?priceDraft:matPrices)[m.key]??''}" ${priceEdit?'':'disabled'} placeholder="0.00" autocomplete="off" style="width:100%;font-size:15px;font-weight:700;padding:7px 8px;border-radius:8px;border:1.5px solid #A5D6A7;background:${priceEdit?'#fff':'#F1F8E9'};color:#1B5E20;text-align:right;-webkit-appearance:none;appearance:none"></td>
+  </tr>`;
+  const el=document.getElementById('matUsedBody'); if(!el) return;
+  const list=collectInkMaterials();
+  const th='padding:9px 10px;font-size:11px;font-weight:700;color:#33691E;text-transform:uppercase;letter-spacing:.04em;background:#F1F8E9;';
+  el.innerHTML=`<div style="padding:12px 16px 6px;font-size:13px;font-weight:700;color:#1B5E20;text-transform:uppercase;letter-spacing:.05em">Ink materials &amp; price (${list.length})</div>
+  <table style="width:100%;border-collapse:collapse;table-layout:fixed"><thead><tr>
+    <th style="${th}text-align:left;width:27%">Material</th><th style="${th}text-align:left;width:17%">Type</th><th style="${th}text-align:center;width:20%">Solid %</th><th style="${th}text-align:center;width:14%">Used</th><th style="${th}text-align:right;width:22%">₹ / kg</th></tr></thead>
+  <tbody>${[['Solvents','#E65100','#FFF3E0',m=>m.t==='solvent'],['PET INK materials','#1B5E20','#E8F5E9',m=>m.t!=='solvent'&&m.used.has('PET')&&!m.used.has('POLY')],['POLY INK materials','#4527A0','#EDE7F6',m=>m.t!=='solvent'&&m.used.has('POLY')&&!m.used.has('PET')],['Common (PET + POLY)','#00695C','#E0F2F1',m=>m.t!=='solvent'&&m.used.has('PET')&&m.used.has('POLY')]].map(([title,c,bg,fn])=>{
+    const g=list.filter(fn); if(!g.length) return '';
+    return `<tr><td colspan="5" style="padding:9px 10px;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:${c};background:${bg};border-top:2px solid ${c}">${title} (${g.length})</td></tr>`+(title==='Solvents'?g.map(rowOf).join(''):['pigment','resin','additive'].map(t=>{const h=g.filter(m=>m.t===t);return h.length?`<tr><td colspan="5" style="padding:8px 10px;text-align:center;font-size:12px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:${c};background:${bg};border-top:1px solid ${c}33">▸ ${t} (${h.length})</td></tr>`+h.map(rowOf).join(''):'';}).join(''));
+  }).join('')}</tbody></table>`;
+  const sv=document.getElementById('matSaveBtn'),up=document.getElementById('matUpdBtn');
+  if(sv){sv.disabled=!priceEdit;sv.style.opacity=priceEdit?1:.4;}
+  if(up){up.disabled=priceEdit;up.style.opacity=priceEdit?.4:1;}
+}
+function savePrices(){
+  if(!priceEdit) return;
+  matPrices={...priceDraft};matSolids={...solidDraft};
+  try{localStorage.setItem('inkki_prices',JSON.stringify(matPrices));localStorage.setItem('inkki_solids',JSON.stringify(matSolids));}catch(e){}
+  priceEdit=false;buildUsedMats();try{renderSheet(activeSheet);renderPolySheet(activePolySheet);}catch(e){}showToast('Prices & solid saved');
+}
+function updatePrices(){
+  priceDraft={...matPrices};solidDraft={...matSolids};priceEdit=true;buildUsedMats();showToast('Edit prices, then tap Save');
+}
+document.addEventListener('input',e=>{
+  const t=e.target; if(!t.classList||!priceEdit) return;
+  const v=t.value.replace(/[^0-9.]/g,'');
+  if(t.classList.contains('price-inp')){ if(v==='') delete priceDraft[t.dataset.key]; else priceDraft[t.dataset.key]=v; }
+  else if(t.classList.contains('solid-inp')){ if(v==='') delete solidDraft[t.dataset.key]; else solidDraft[t.dataset.key]=v; }
+});
+
+
+
+let matSolids={};
+try{matSolids=JSON.parse(localStorage.getItem('inkki_solids')||'{}')||{};}catch(e){}
+let solidDraft={...matSolids};
+function gradePct(g){const m=String(g||'').trim().match(/^(\d+(?:\.\d+)?)\s*%$/);return m?parseFloat(m[1]):null;}
+function pmOf(r,k){const pm=r.src||PREMIX_ALIAS[String(r.m).trim().toUpperCase()];return (pm&&sheetOf(pm)&&pm!==k)?pm:null;}
+function rowSolid(r,k,depth){
+  const pm=pmOf(r,k);
+  if(pm&&(depth||0)<6) return sheetSolid(pm,(depth||0)+1)*100;
+  const key=costKey(r);
+  const v=parseFloat(matSolids[key]);
+  if(!isNaN(v)) return v;
+  const g=gradePct(r.g); if(g!==null) return g;
+  if(r.t==='solvent') return 0;
+  return 100;
+}
+function hasSolidOverride(r,k){return !!pmOf(r,k)||!isNaN(parseFloat(matSolids[costKey(r)]));}
+function gradeText(r,k){return hasSolidOverride(r,k)?rowSolid(r,k).toFixed(2)+'%':r.g;}
+function sheetSolid(k,depth){
+  const d=sheetOf(k);if(!d)return 0;let sum=0,sol=0;
+  d.rows.forEach(r=>{if(r.t==='sep')return;sum+=r.p;const v=rowSolid(r,k,depth);sol+=r.p*(v===null?0:v)/100;});
+  return sum>0?sol/sum:0;
+}
+function solidCell(r,k){const v=rowSolid(r,k);return v===null?'—':v.toFixed(2)+'%';}
+function solidRow(k,batch){
+  const d=sheetOf(k);let sum=0,unk=0;
+  d.rows.forEach(r=>{if(r.t==='sep')return;sum+=r.p;if(rowSolid(r,k)===null)unk++;});
+  const f=sheetSolid(k);
+  return `<tr class="tr-tot"><td class="td-mat" style="font-weight:700;color:var(--ac,#1B5E20)">Solid content${unk?' *':''}</td><td class="td-pct" style="color:var(--ac2,#388E3C);font-weight:700">${(f*100).toFixed(2)}%</td><td class="td-kg" style="color:var(--ac,#1B5E20);font-size:15px;font-weight:700">${fk(f*sum*batch)}</td></tr>`;
+}
+
+let costSel='vinyl';
+const PREMIX_ALIAS={'EVA MED.':'eva','VINYL MED.':'vinyl','VINYL MED':'vinyl','EVAMED':'eva','KETONIC':'ketonic'};
+function costKey(r){
+  const key=String(r.m).trim().toUpperCase();
+  if(r.t==='solvent') return solvKey(key.replace(/ OF BATCH$/,''));
+  return key;
+}
+function sheetOf(k){return state[k]||polyState[k];}
+// returns {perKg, missing:Set} cost per kg of sheet k
+function sheetCost(k,depth){
+  depth=depth||0;
+  const d=sheetOf(k); const miss=new Set();
+  if(!d||depth>5) return {perKg:0,miss};
+  let sum=0,amt=0;
+  d.rows.forEach(r=>{
+    if(r.t==='sep') return;
+    sum+=r.p;
+    const pm=r.src||PREMIX_ALIAS[String(r.m).trim().toUpperCase()];
+    let price;
+    if(pm&&sheetOf(pm)&&pm!==k){const c=sheetCost(pm,depth+1);price=c.perKg;c.miss.forEach(x=>miss.add(x));}
+    else{const v=parseFloat(matPrices[costKey(r)]);if(isNaN(v)){miss.add(r.m);price=0;}else price=v;}
+    amt+=r.p*price;
+  });
+  return {perKg:sum>0?amt/sum:0,miss};
+}
+let costGroup='PET';
+function setCostGroup(g){costGroup=g;buildCosting();}
+function buildCosting(){
+  const el=document.getElementById('costBody'); if(!el) return;
+  const pet=KEYS.filter(k=>!/^(cy|mg|ye|wh)1$/.test(k)).map(k=>[k,/^(cy|mg|ye|wh)2$/.test(k)?state[k].label.replace('Let down ink','Concentrated ink')+' (Final)':state[k].label+(state[k].step?' — '+state[k].step:'')]);
+  const poly=POLY_KEYS.map(k=>[k,polyState[k].label]);
+  const all=costGroup==='PET'?pet:poly;
+  if(!all.find(a=>a[0]===costSel)) costSel=all[0][0];
+  const opts=all.map(a=>`<option value="${a[0]}" ${a[0]===costSel?'selected':''}>${a[1]}</option>`).join('');
+  const tab=(g,c)=>`<button onclick="setCostGroup('${g}')" style="flex:1;padding:12px;font-size:14px;font-weight:700;border:none;cursor:pointer;background:${costGroup===g?c:'#fff'};color:${costGroup===g?'#fff':c};border-bottom:3px solid ${c}">${g} INK</button>`;
+  el.className=costGroup==='POLY'?'poly-theme':'';
+  el.innerHTML=`<div style="display:flex;border-bottom:.5px solid rgba(0,0,0,.1)">${tab('PET','#1B5E20')}${tab('POLY','#4527A0')}</div>
+    <div style="padding:14px 16px"><div style="font-size:11px;font-weight:700;color:#555;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">Select ${costGroup} ink</div>
+    <select id="costSel" onchange="costSel=this.value;renderCost()" style="width:100%;font-size:15px;padding:10px;border-radius:10px;border:1.5px solid #A5D6A7;background:#fff;color:#1B5E20;font-weight:600">${opts}</select></div><div id="costRes"></div>`;
+  renderCost();
+}
+function renderCost(){
+  const k=costSel,d=sheetOf(k),isPoly=!!polyState[k]&&!state[k];
+  const batch=(isPoly?polyBatches[k]:batches[k])||0;
+  const th='padding:9px 8px;font-size:11px;font-weight:700;color:var(--ac,#33691E);text-transform:uppercase;background:var(--acbg,#F1F8E9);';
+  let sum=0,total=0;const miss=[];
+  const rows=d.rows.filter(r=>r.t!=='sep').map(r=>{
+    const kg=r.p*batch; sum+=r.p;
+    const pm=r.src||PREMIX_ALIAS[String(r.m).trim().toUpperCase()];
+    let price=NaN,isPm=false;
+    if(pm&&sheetOf(pm)&&pm!==k){const c=sheetCost(pm);price=c.perKg;isPm=true;if(c.miss.size)miss.push(r.m);}
+    else{price=parseFloat(matPrices[costKey(r)]);if(isNaN(price))miss.push(r.m);}
+    const amt=isNaN(price)?0:kg*price; total+=amt;
+    return `<tr style="border-bottom:.5px solid rgba(0,0,0,.07)"><td style="padding:9px 8px;font-size:13px;font-weight:600">${r.m}</td><td style="padding:9px 8px;text-align:right;font-size:13px">${kg.toFixed(3)}</td><td style="padding:9px 8px;text-align:right;font-size:13px;color:${isNaN(price)?'#C62828':'#555'}">${isNaN(price)?'—':price.toFixed(2)}${isPm?'*':''}</td><td style="padding:9px 8px;text-align:right;font-size:14px;font-weight:700;color:var(--ac,#1B5E20)">${amt.toFixed(2)}</td></tr>`;
+  }).join('');
+  const kgTot=sum*batch;
+  document.getElementById('costRes').innerHTML=`<table style="width:100%;border-collapse:collapse;table-layout:fixed"><thead><tr><th style="${th}text-align:left;width:34%">Material</th><th style="${th}text-align:right;width:20%">Kg</th><th style="${th}text-align:right;width:22%">₹/kg</th><th style="${th}text-align:right;width:24%">Amount ₹</th></tr></thead><tbody>${rows}</tbody>
+  <tfoot><tr style="background:var(--acbg,#F1F8E9);border-top:1.5px solid var(--ac,#1B5E20)"><td style="padding:10px 8px;font-weight:700;color:var(--ac,#1B5E20)">Total</td><td style="padding:10px 8px;text-align:right;font-weight:700">${kgTot.toFixed(3)}</td><td></td><td style="padding:10px 8px;text-align:right;font-weight:700;font-size:15px;color:var(--ac,#1B5E20)">${total.toFixed(2)}</td></tr>
+  <tr style="background:var(--ac,#1B5E20)"><td colspan="2" style="padding:12px 8px;color:#fff;font-weight:700">Cost per kg</td><td colspan="2" style="padding:12px 8px;text-align:right;color:#fff;font-weight:700;font-size:17px">₹ ${kgTot>0?(total/kgTot).toFixed(2):'0.00'}</td></tr></tfoot></table>
+  <div style="padding:8px 14px;font-size:11px;color:#777">* premix cost taken from its own sheet. Batch kg = ${batch}.</div>
+  ${miss.length?`<div class="warn-bar">Price missing: ${[...new Set(miss)].join(', ')} — add in Materials tab</div>`:''}`;
+}
+
+function buildMatMaster(){
+  buildUsedMats();
+  const body=document.getElementById('matMasterBody');
+  if(!body) return;
+  if(matMasterList.length===0){
+    body.innerHTML=`<div style="padding:32px 16px;text-align:center;font-size:13px;color:#888">No materials added yet.<br>Tap "+" to start.</div>`;
+    return;
+  }
+  const types=['all',...new Set(matMasterList.map(m=>m.type).filter(Boolean)).values()].sort((a,b)=>{if(a==='all')return-1;if(b==='all')return 1;if(a==='solvent')return 1;if(b==='solvent')return-1;return a.localeCompare(b)});
+  const filtered=_matFilter==='all'?matMasterList:matMasterList.filter(m=>m.type===_matFilter);
+
+  const filterBtns=types.map(t=>`<button onclick="setMatFilter('${t}')" style="padding:6px 13px;border-radius:20px;border:1.5px solid ${_matFilter===t?'#1B5E20':'#ddd'};background:${_matFilter===t?'#1B5E20':'#fff'};color:${_matFilter===t?'#fff':'#555'};font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;text-transform:capitalize;flex-shrink:0">${t==='all'?'All':t}</button>`).join('');
+
+  body.innerHTML=`
+  <div style="padding:8px 14px 0;border-bottom:.5px solid rgba(0,0,0,.08)">
+    <div style="font-size:10px;font-weight:700;color:#388E3C;text-transform:uppercase;letter-spacing:.05em;margin-bottom:5px">Type</div>
+    <div style="display:flex;gap:7px;overflow-x:auto;padding-bottom:8px;-webkit-overflow-scrolling:touch;scrollbar-width:none">
+      ${filterBtns}
+    </div>
+  </div>
+  <div style="overflow-x:auto">
+  <table style="width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed">
+    <thead><tr style="background:#F1F8E9">
+      <th style="padding:9px 10px;text-align:left;font-size:11px;font-weight:700;color:#33691E;text-transform:uppercase;letter-spacing:.04em;border-bottom:.5px solid rgba(0,0,0,.1);width:22%">Type</th>
+      <th style="padding:9px 10px;text-align:left;font-size:11px;font-weight:700;color:#33691E;text-transform:uppercase;letter-spacing:.04em;border-bottom:.5px solid rgba(0,0,0,.1);width:28%">Company</th>
+      <th style="padding:9px 10px;text-align:left;font-size:11px;font-weight:700;color:#33691E;text-transform:uppercase;letter-spacing:.04em;border-bottom:.5px solid rgba(0,0,0,.1);width:28%">Code</th>
+      <th style="padding:9px 6px;text-align:center;font-size:11px;font-weight:700;color:#33691E;text-transform:uppercase;letter-spacing:.04em;border-bottom:.5px solid rgba(0,0,0,.1);width:14%">Used</th>
+      <th style="padding:9px 6px;text-align:center;font-size:11px;font-weight:700;color:#33691E;text-transform:uppercase;letter-spacing:.04em;border-bottom:.5px solid rgba(0,0,0,.1);width:8%"></th>
+    </tr></thead>
+    <tbody>${filtered.map(m=>{
+      const i=matMasterList.indexOf(m);
+      return`<tr style="border-bottom:.5px solid rgba(0,0,0,.07)">
+        <td style="padding:9px 10px;font-size:13px;font-weight:600;color:#1a1a1a;vertical-align:top;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:capitalize">${m.type}${m.solid?`<div style="font-size:10px;color:#388E3C;font-weight:700">Solid ${m.solid}%</div>`:''}
+          ${m.note?`<div style="font-size:10px;color:#888;font-weight:400;white-space:normal;margin-top:1px">${m.note}</div>`:''}
+        </td>
+        <td style="padding:9px 10px;font-size:12px;color:#333;vertical-align:top;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.company||'—'}</td>
+        <td style="padding:9px 10px;font-size:12px;color:#333;vertical-align:top;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${m.compCode||'—'}</td>
+        <td style="padding:9px 6px;text-align:center;vertical-align:top">
+          ${(m.used||'').includes('PET INK')?`<span style="display:inline-block;font-size:9px;padding:2px 5px;border-radius:8px;background:#E8F5E9;color:#1B5E20;font-weight:700;margin:1px">PET</span>`:''}
+          ${(m.used||'').includes('POLY INK')?`<span style="display:inline-block;font-size:9px;padding:2px 5px;border-radius:8px;background:#EDE7F6;color:#4527A0;font-weight:700;margin:1px">POLY</span>`:''}
+        </td>
+        <td style="padding:9px 6px;text-align:center;vertical-align:top">
+          <div style="display:flex;flex-direction:column;gap:4px;align-items:center">
+            <button onclick="editMaterial(${i})" style="width:28px;height:28px;border-radius:8px;border:1.5px solid #A5D6A7;background:#E8F5E9;color:#1B5E20;cursor:pointer;display:flex;align-items:center;justify-content:center">
+              <svg viewBox="0 0 24 24" style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button onclick="deleteMaterial(${i})" style="width:28px;height:28px;border-radius:8px;border:1.5px solid #FFCDD2;background:#FFEBEE;color:#C62828;cursor:pointer;display:flex;align-items:center;justify-content:center">
+              <svg viewBox="0 0 24 24" style="width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+            </button>
+          </div>
+        </td>
+      </tr>`;}).join('')}
+    </tbody>
+  </table></div>`;
+}
+
+function editMaterial(i){
+  const m=matMasterList[i];
+  const typeOpts=()=>{
+    const customs=JSON.parse(localStorage.getItem('inkki_custom_types')||'[]');
+    const base=['solvent','resin','pigment','additive'];
+    return [...base,...customs.filter(c=>!base.includes(c))];
+  };
+  const existing=document.getElementById('matAddOverlay');
+  if(existing) existing.remove();
+  const ov=document.createElement('div');
+  ov.id='matAddOverlay';
+  ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:9999;overflow-y:auto;display:flex;align-items:flex-start;justify-content:center;padding:20px';
+  const lbl=(text)=>`<div style="font-size:11px;font-weight:700;color:#555;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">${text}</div>`;
+  const inp=(id,ph,val='')=>`<input id="${id}" type="text" placeholder="${ph}" value="${val}" autocomplete="off" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:14px;background:#fafafa;-webkit-appearance:none">`;
+  ov.innerHTML=`
+    <div style="background:#fff;border-radius:20px;width:100%;max-width:400px;overflow:hidden;margin-top:10px">
+      <div style="background:#E8F5E9;padding:14px 16px;display:flex;align-items:center;gap:8px;border-bottom:.5px solid rgba(0,0,0,.08)">
+        <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:#1B5E20;stroke-width:2.5;stroke-linecap:round"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+        <span style="font-size:15px;font-weight:700;color:#1B5E20">Edit material</span>
+      </div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:13px">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>${lbl('Type')}
+            <div style="display:flex;gap:6px;align-items:center">
+              <select id="matType" style="flex:1;padding:11px 10px;border-radius:10px;border:1.5px solid #ddd;font-size:13px;background:#fafafa;-webkit-appearance:none;appearance:none">
+                ${typeOpts().map(t=>`<option value="${t}" ${m.type===t?'selected':''}>${t.charAt(0).toUpperCase()+t.slice(1)}</option>`).join('')}
+              </select>
+              <button onclick="addCustomType()" style="width:36px;height:40px;border-radius:10px;border:1.5px solid #A5D6A7;background:#E8F5E9;color:#1B5E20;font-size:20px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700">+</button>
+            </div>
+          </div>
+        </div>
+        <div>${lbl('Solid content %')}${inp('matSolid','e.g. 100',m.solid||'')}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>${lbl('Company name')}${inp('matCompany','e.g. BASF',m.company||'')}</div>
+          <div>${lbl('Company code')}${inp('matCompCode','e.g. B-101',m.compCode||'')}</div>
+        </div>
+        <div>${lbl('Used in')}
+          <div style="display:flex;gap:12px;padding:10px 12px;border-radius:10px;border:1.5px solid #ddd;background:#fafafa">
+            <label style="display:flex;align-items:center;gap:7px;font-size:14px;cursor:pointer">
+              <input type="checkbox" id="usedPet" ${(m.used||'').includes('PET INK')?'checked':''} style="width:18px;height:18px;accent-color:#1B5E20;cursor:pointer"> PET INK
+            </label>
+            <label style="display:flex;align-items:center;gap:7px;font-size:14px;cursor:pointer">
+              <input type="checkbox" id="usedPoly" ${(m.used||'').includes('POLY INK')?'checked':''} style="width:18px;height:18px;accent-color:#1B5E20;cursor:pointer"> POLY INK
+            </label>
+          </div>
+        </div>
+        <div>${lbl('Note')}
+          <textarea id="matNote" rows="2" autocomplete="off" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:14px;background:#fafafa;resize:none;font-family:inherit">${m.note||''}</textarea>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;padding:4px 16px 16px">
+        <button onclick="document.getElementById('matAddOverlay').remove()" style="flex:1;height:48px;border-radius:12px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:14px;font-weight:600;cursor:pointer">Cancel</button>
+        <button onclick="updateMaterial(${i})" style="flex:1;height:48px;border-radius:12px;border:none;background:#1B5E20;color:#fff;font-size:15px;font-weight:700;cursor:pointer">Update</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+}
+
+function updateMaterial(i){
+  const type=document.getElementById('matType').value;
+  const company=document.getElementById('matCompany').value.trim();
+  const compCode=document.getElementById('matCompCode').value.trim().toUpperCase();
+  const usedArr=[];
+  if(document.getElementById('usedPet').checked) usedArr.push('PET INK');
+  if(document.getElementById('usedPoly').checked) usedArr.push('POLY INK');
+  const used=usedArr.join(', ');
+  const note=document.getElementById('matNote').value.trim();
+  const solid=(document.getElementById('matSolid').value||'').replace(/[^0-9.]/g,'');
+  matMasterList[i]={type,company,compCode,used,note,solid};
+  try{localStorage.setItem('inkki_matmaster',JSON.stringify(matMasterList));}catch(e){}
+  document.getElementById('matAddOverlay').remove();
+  buildMatMaster();
+  showToast('Material updated');
+  if(localStorage.getItem('gh_token')) syncToGitHub();
+}
+
+function addMaterial(){
+  const typeOpts=()=>{
+    const customs=JSON.parse(localStorage.getItem('inkki_custom_types')||'[]');
+    const base=['solvent','resin','pigment','additive'];
+    return [...base,...customs.filter(c=>!base.includes(c))];
+  };
+  const ov=document.createElement('div');
+  ov.id='matAddOverlay';
+  ov.style.cssText='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);z-index:9999;overflow-y:auto;display:flex;align-items:flex-start;justify-content:center;padding:20px';
+  const lbl=(text)=>`<div style="font-size:11px;font-weight:700;color:#555;margin-bottom:5px;text-transform:uppercase;letter-spacing:.05em">${text}</div>`;
+  const inp=(id,ph)=>`<input id="${id}" type="text" placeholder="${ph}" autocomplete="off" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:14px;background:#fafafa;-webkit-appearance:none">`;
+  ov.innerHTML=`
+    <div style="background:#fff;border-radius:20px;width:100%;max-width:400px;overflow:hidden;margin-top:10px">
+      <div style="background:#E8F5E9;padding:14px 16px;display:flex;align-items:center;gap:8px;border-bottom:.5px solid rgba(0,0,0,.08)">
+        <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:#1B5E20;stroke-width:2.5;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg>
+        <span style="font-size:15px;font-weight:700;color:#1B5E20">Add material</span>
+      </div>
+      <div style="padding:16px;display:flex;flex-direction:column;gap:13px">
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>${lbl('Type')}
+            <div style="display:flex;gap:6px;align-items:center">
+              <select id="matType" style="flex:1;padding:11px 10px;border-radius:10px;border:1.5px solid #ddd;font-size:13px;background:#fafafa;-webkit-appearance:none;appearance:none">
+                ${typeOpts().map(t=>`<option value="${t}">${t.charAt(0).toUpperCase()+t.slice(1)}</option>`).join('')}
+              </select>
+              <button onclick="addCustomType()" style="width:36px;height:40px;border-radius:10px;border:1.5px solid #A5D6A7;background:#E8F5E9;color:#1B5E20;font-size:20px;cursor:pointer;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-weight:700">+</button>
+            </div>
+          </div>
+        </div>
+
+        <div>${lbl('Solid content %')}${inp('matSolid','e.g. 100')}</div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div>${lbl('Company name')}${inp('matCompany','e.g. BASF')}</div>
+          <div>${lbl('Company code')}${inp('matCompCode','e.g. B-101')}</div>
+        </div>
+
+        <div>${lbl('Used in')}
+          <div style="display:flex;gap:12px;padding:10px 12px;border-radius:10px;border:1.5px solid #ddd;background:#fafafa">
+            <label style="display:flex;align-items:center;gap:7px;font-size:14px;color:#1a1a1a;cursor:pointer">
+              <input type="checkbox" id="usedPet" style="width:18px;height:18px;accent-color:#1B5E20;cursor:pointer"> PET INK
+            </label>
+            <label style="display:flex;align-items:center;gap:7px;font-size:14px;color:#1a1a1a;cursor:pointer">
+              <input type="checkbox" id="usedPoly" style="width:18px;height:18px;accent-color:#1B5E20;cursor:pointer"> POLY INK
+            </label>
+          </div>
+        </div>
+
+        <div>${lbl('Note')}
+          <textarea id="matNote" placeholder="Any additional notes..." rows="2" autocomplete="off" style="width:100%;padding:11px 12px;border-radius:10px;border:1.5px solid #ddd;font-size:14px;background:#fafafa;resize:none;font-family:inherit"></textarea>
+        </div>
+
+      </div>
+      <div style="display:flex;gap:10px;padding:4px 16px 16px">
+        <button onclick="document.getElementById('matAddOverlay').remove()" style="flex:1;height:48px;border-radius:12px;border:1.5px solid #ccc;background:#fff;color:#555;font-size:14px;font-weight:600;cursor:pointer">Cancel</button>
+        <button onclick="saveMaterial()" style="flex:1;height:48px;border-radius:12px;border:none;background:#1B5E20;color:#fff;font-size:15px;font-weight:700;cursor:pointer">Save karo</button>
+      </div>
+    </div>`;
+  document.body.appendChild(ov);
+  setTimeout(()=>document.getElementById('matSolid').focus(),100);
+}
+
+function addCustomType(){
+  const t=prompt('Enter new type name:');
+  if(!t||!t.trim()) return;
+  const name=t.trim().toLowerCase();
+  const customs=JSON.parse(localStorage.getItem('inkki_custom_types')||'[]');
+  if(!customs.includes(name)){customs.push(name);localStorage.setItem('inkki_custom_types',JSON.stringify(customs));}
+  const sel=document.getElementById('matType');
+  if(sel){const opt=document.createElement('option');opt.value=name;opt.textContent=name.charAt(0).toUpperCase()+name.slice(1);sel.appendChild(opt);sel.value=name;}
+}
+
+function saveMaterial(){
+  const type=document.getElementById('matType').value;
+  const company=document.getElementById('matCompany').value.trim();
+  const compCode=document.getElementById('matCompCode').value.trim().toUpperCase();
+  const usedArr=[];
+  if(document.getElementById('usedPet').checked) usedArr.push('PET INK');
+  if(document.getElementById('usedPoly').checked) usedArr.push('POLY INK');
+  const used=usedArr.join(', ');
+  const note=document.getElementById('matNote').value.trim();
+  const solid=(document.getElementById('matSolid').value||'').replace(/[^0-9.]/g,'');
+  matMasterList.push({type,company,compCode,used,note,solid});
+  try{localStorage.setItem('inkki_matmaster',JSON.stringify(matMasterList));}catch(e){}
+  document.getElementById('matAddOverlay').remove();
+  buildMatMaster();
+  showToast('Material saved');
+  if(localStorage.getItem('gh_token')) syncToGitHub();
+}
+
+function deleteMaterial(i){
+  matMasterList.splice(i,1);
+  try{localStorage.setItem('inkki_matmaster',JSON.stringify(matMasterList));}catch(e){}
+  buildMatMaster();
+}
+
+function installApp(){
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    deferredPrompt.userChoice.then(()=>{
+      deferredPrompt=null;
+      document.getElementById('installBar').style.display='none';
+    });
+  }
+}
+
+async function runInstallDiag(){
+  const el=document.getElementById('installDiag'); if(!el) return;
+  const ok=b=>b?'✅':'❌';
+  let man=false,mname='';
+  try{const l=document.querySelector('link[rel=manifest]');const r=await fetch(l.href);const j=await r.json();man=r.ok&&!!j.name;mname=j.name||'';}catch(e){}
+  let sw=false,ctrl=false;
+  try{const r=await navigator.serviceWorker.getRegistration();sw=!!(r&&r.active);ctrl=!!navigator.serviceWorker.controller;}catch(e){}
+  const https=location.protocol==='https:';
+  const standalone=matchMedia('(display-mode: standalone)').matches;
+  el.innerHTML=`${ok(https)} HTTPS (${location.protocol})<br>${ok(man)} manifest.webmanifest ${man?'('+mname+')':'(not found)'}<br>${ok(sw)} sw.js active<br>${ok(!!deferredPrompt)} Chrome install prompt ready<br>${ok(standalone)} Running as installed app`+(!deferredPrompt&&!standalone?'<br><span style="color:#C62828">Install prompt not available yet — see Chrome menu ⋮ → Install app / Add to Home screen</span>':'');
+}
+window.addEventListener('beforeinstallprompt',()=>setTimeout(runInstallDiag,100));
+setTimeout(runInstallDiag,1500);
+
+loadSaved();applyAllRes();applyAllPig();
+loadFromGitHub();
+renderSheet('vinyl');
+renderPolySheet('ketonic');
+</script>
+</body>
+</html>
